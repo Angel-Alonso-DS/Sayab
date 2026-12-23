@@ -14,6 +14,8 @@ import java.util.Locale;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import javafx.concurrent.Task;
+import javafx.geometry.Rectangle2D;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 /** Lifecycle of the window: unlocks the database off the JavaFX thread and shows the screens. */
@@ -48,11 +50,22 @@ public final class Workspace implements AutoCloseable {
         UnlockView[] view = new UnlockView[1];
         view[0] = new UnlockView(newDatabase, password -> unlock(stage, view[0], password));
         stage.setTitle("Sayab");
-        // Below this size the agenda no longer fits. A tiling window manager may ignore it.
-        stage.setMinWidth(1100);
-        stage.setMinHeight(700);
+        fitToScreen(stage);
         stage.setScene(Theme.scene(view[0]));
         stage.show();
+    }
+
+    /**
+     * The agenda needs at least 1100 x 700. On smaller screens, such as 1366 x 768 at 125 %, the
+     * window must not be larger than the screen, so it is maximised instead.
+     */
+    private static void fitToScreen(Stage stage) {
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        stage.setMinWidth(Math.min(1100, screen.getWidth()));
+        stage.setMinHeight(Math.min(700, screen.getHeight()));
+        if (screen.getWidth() < Theme.WIDTH || screen.getHeight() < Theme.HEIGHT) {
+            stage.setMaximized(true);
+        }
     }
 
     private void unlock(Stage stage, UnlockView view, char[] password) {
@@ -82,7 +95,11 @@ public final class Workspace implements AutoCloseable {
             throws SQLException, IOException {
         Path file = dataDirectory.resolve(Database.FILE_NAME);
         if (Files.exists(file)) {
-            return Database.open(file, password);
+            long start = System.nanoTime();
+            Database opened = Database.open(file, password);
+            // Read by the user to measure P0-11.
+            LOG.info("Database open took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+            return opened;
         }
         Database created = Database.create(file, password);
         try {

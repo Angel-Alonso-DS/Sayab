@@ -85,6 +85,10 @@ public final class Screenshots {
                 main.show(MainView.Screen.PATIENT);
                 capture(scene, "04-ficha-paciente.png");
             });
+            // Logical size left to the window on 1366 x 768 at 125 %, taking away an estimated
+            // 48 px of taskbar and 31 px of title bar. A prediction, not a Windows capture.
+            Scene small = Theme.scene(new MainView(data, directory, TODAY), 1093, 535);
+            steps.add(() -> capture(small, "08-prediccion-1366x768-125.png"));
             steps.add(() -> {
                 DocumentView view = (DocumentView) main.show(MainView.Screen.DOCUMENT);
                 view.finishedProperty().addListener((value, before, after) ->
