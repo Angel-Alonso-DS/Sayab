@@ -1,9 +1,8 @@
 package app.sayab.ui;
 
 import app.sayab.AppLog;
-import app.sayab.db.ClinicData;
 import app.sayab.db.Database;
-import app.sayab.db.SampleData;
+import app.sayab.db.Session;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +21,9 @@ import javafx.stage.Stage;
 public final class Workspace implements AutoCloseable {
 
     private static final Logger LOG = Logger.getLogger(Workspace.class.getName());
+
+    private static final String LOAD_FAILED =
+            "La contraseña es correcta, pero no se pudieron leer los datos.";
 
     private final Path dataDirectory;
     private final Handler log;
@@ -71,46 +73,54 @@ public final class Workspace implements AutoCloseable {
     private void unlock(Stage stage, UnlockView view, char[] password) {
         view.setBusy(true);
         LocalDate today = LocalDate.now();
-        Task<ClinicData> load = new Task<>() {
+        boolean newDatabase = !Files.exists(dataDirectory.resolve(Database.FILE_NAME));
+        Task<Session> load = new Task<>() {
             @Override
-            protected ClinicData call() throws SQLException, IOException {
+            protected Session call()
+                    throws SQLException, IOException, Session.DataLoadException {
                 try {
-                    database = openOrCreate(password, today);
-                    return ClinicData.load(database);
+                    Session session = Session.open(dataDirectory, password, today);
+                    database = session.database();
+                    return session;
                 } finally {
                     Arrays.fill(password, '\0');
                 }
             }
         };
-        load.setOnSucceeded(event -> stage.getScene()
-                .setRoot(new MainView(load.getValue(), dataDirectory, today)));
+        load.setOnSucceeded(event -> {
+            try {
+                stage.getScene().setRoot(
+                        new MainView(load.getValue().data(), dataDirectory, today));
+            } catch (RuntimeException e) {
+                closeDatabase();
+                AppLog.failure(LOG, "Screens could not be built", e);
+                view.showError(LOAD_FAILED);
+            }
+        });
         load.setOnFailed(event -> {
-            AppLog.failure(LOG, "Database could not be opened", load.getException());
-            view.showError("No se pudo abrir la base. Revisa la contraseña.");
+            Throwable error = load.getException();
+            AppLog.failure(LOG, "Database could not be opened", error);
+            if (error instanceof Session.DataLoadException) {
+                view.showError(LOAD_FAILED);
+            } else if (newDatabase) {
+                view.showError("No se pudo crear la base de prueba.");
+            } else {
+                view.showError("No se pudo abrir la base. Revisa la contraseña.");
+            }
         });
         new Thread(load, "database-open").start();
     }
 
-    private Database openOrCreate(char[] password, LocalDate today)
-            throws SQLException, IOException {
-        Path file = dataDirectory.resolve(Database.FILE_NAME);
-        if (Files.exists(file)) {
-            long start = System.nanoTime();
-            Database opened = Database.open(file, password);
-            // Read by the user to measure P0-11.
-            LOG.info("Database open took " + (System.nanoTime() - start) / 1_000_000 + " ms");
-            return opened;
+    private void closeDatabase() {
+        if (database == null) {
+            return;
         }
-        Database created = Database.create(file, password);
         try {
-            SampleData.generate(created, dataDirectory, today);
-        } catch (SQLException | IOException e) {
-            // Without its sample data the new database is useless: start over next time.
-            created.close();
-            Files.delete(file);
-            throw e;
+            database.close();
+        } catch (SQLException e) {
+            AppLog.failure(LOG, "Database could not be closed", e);
         }
-        return created;
+        database = null;
     }
 
     @Override
