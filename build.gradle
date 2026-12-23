@@ -52,6 +52,17 @@ application {
 
 tasks.named('run', JavaExec) {
     jvmArgs nativeCacheArgs
+    systemProperty 'sayab.dataDir', "${layout.buildDirectory.get().asFile}/poc-data"
+    environment 'XDG_CACHE_HOME', "${layout.buildDirectory.get().asFile}/cache"
+    doFirst { nativeCacheDirs.each { it.get().asFile.mkdirs() } }
+}
+
+// Renders the screens to docs/hitos/capturas/.
+tasks.register('screenshots', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'app.sayab.ui.Screenshots'
+    args 'docs/hitos/capturas'
+    jvmArgs nativeCacheArgs
     environment 'XDG_CACHE_HOME', "${layout.buildDirectory.get().asFile}/cache"
     doFirst { nativeCacheDirs.each { it.get().asFile.mkdirs() } }
 }
