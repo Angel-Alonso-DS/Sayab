@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
@@ -62,7 +63,6 @@ final class AgendaView extends HBox {
         configureWeek();
         day.setShowAgendaView(false);
         day.setShowAllDayView(false);
-        day.setShowScrollBar(false);
         configureDay(day.getDayView());
         day.getTimeScaleView().setTimeFormatter(TIME);
         configureDay(day.getTimeScaleView());
@@ -70,7 +70,18 @@ final class AgendaView extends HBox {
         VBox calendarColumn = new VBox(toolbar(), calendarCard());
         calendarColumn.getStyleClass().add("calendar-column");
         HBox.setHgrow(calendarColumn, Priority.ALWAYS);
-        getChildren().addAll(calendarColumn, sideColumn(data, patients));
+        // Scrolls on its own, so that today's list stays reachable in a short window.
+        ScrollPane side = new ScrollPane(sideColumn(data, patients));
+        side.getStyleClass().add("side-scroll");
+        side.setFitToWidth(true);
+        side.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        side.setMinWidth(Region.USE_PREF_SIZE);
+        // Without these the agenda keeps its full height and overflows the window, leaving the
+        // afternoon out of reach.
+        side.setMinHeight(0);
+        calendarColumn.setMinHeight(0);
+        setMinHeight(0);
+        getChildren().addAll(calendarColumn, side);
         show(false);
     }
 
@@ -127,6 +138,13 @@ final class AgendaView extends HBox {
         double hours = (LAST_HOUR.getHour() - FIRST_HOUR.getHour()) * HOUR_HEIGHT;
         week.setMaxHeight(WEEK_HEADER_HEIGHT + hours);
         day.setMaxHeight(hours);
+        week.setMinHeight(0);
+        day.setMinHeight(0);
+        card.setMinHeight(0);
+        // The scroll bar only shows when the hours do not fit; the wheel scrolls them.
+        week.showScrollBarProperty().bind(
+                week.heightProperty().lessThan(WEEK_HEADER_HEIGHT + hours - 1));
+        day.showScrollBarProperty().bind(day.heightProperty().lessThan(hours - 1));
         StackPane.setAlignment(week, Pos.TOP_CENTER);
         StackPane.setAlignment(day, Pos.TOP_CENTER);
         card.getStyleClass().add("table-card");
@@ -173,7 +191,6 @@ final class AgendaView extends HBox {
         VBox column = new VBox(month, thisWeek, list);
         column.getStyleClass().add("side-column");
         column.setAlignment(Pos.TOP_CENTER);
-        column.setMinWidth(Region.USE_PREF_SIZE);
         return column;
     }
 
@@ -187,7 +204,6 @@ final class AgendaView extends HBox {
     private void configureWeek() {
         week.setAdjustToFirstDayOfWeek(true);
         week.setShowAllDayView(false);
-        week.setShowScrollBar(false);
         configureDay(week.getWeekView());
         week.getTimeScaleView().setTimeFormatter(TIME);
         configureDay(week.getTimeScaleView());
@@ -211,6 +227,8 @@ final class AgendaView extends HBox {
         view.setEarlyLateHoursStrategy(DayViewBase.EarlyLateHoursStrategy.HIDE);
         view.setHoursLayoutStrategy(DayViewBase.HoursLayoutStrategy.FIXED_HOUR_HEIGHT);
         view.setHourHeight(HOUR_HEIGHT);
+        // By default the views scroll to the current time when they are first shown.
+        view.setRequestedTime(FIRST_HOUR);
         view.setEnableCurrentTimeMarker(false);
         view.setEnableCurrentTimeCircle(false);
     }

@@ -67,6 +67,9 @@ final class MainView extends BorderPane {
         container.getStyleClass().add("screen-container");
         VBox.setVgrow(container, Priority.ALWAYS);
         VBox center = new VBox(header, container);
+        // Lets the screens shrink with the window instead of overflowing it.
+        container.setMinHeight(0);
+        center.setMinHeight(0);
         center.getStyleClass().add("content-area");
         setCenter(center);
 

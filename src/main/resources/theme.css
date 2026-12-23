@@ -99,6 +99,7 @@
 .period-navigation { -fx-alignment: center; -fx-spacing: 14px; }
 .period { -fx-text-fill: -sayab-primary; -fx-min-width: 130px; -fx-alignment: center; }
 .side-column { -fx-spacing: 14px; -fx-pref-width: 280px; }
+.side-scroll, .side-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
 .today-list { -fx-spacing: 0; -fx-alignment: top-center; }
 .today-list .section-title { -fx-padding: 0 0 8px 0; }
 .today-row { -fx-padding: 9px 12px; -fx-border-color: transparent transparent -sayab-border transparent; -fx-border-width: 2px; }
