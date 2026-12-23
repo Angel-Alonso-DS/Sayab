@@ -1,6 +1,6 @@
 # Hito P0 — Informe de cierre
 
-**Rama:** `poc-javafx` · **Estado:** implementación completa. Pendientes del usuario: P0-07, P0-09, P0-10, P0-11 y la prueba manual de P0-06. El workflow de Windows **todavía no se ha ejecutado**.
+**Rama:** `poc-javafx` · **Estado:** implementación completa y correcciones de la auditoría aplicadas. Pendientes del usuario: P0-06 (capturas en Windows), P0-07, P0-09 y P0-11.
 
 La decisión sobre el stack la toma el usuario después de esas pruebas.
 
@@ -25,20 +25,20 @@ Cambios respecto al plan: se declaran `javafx-fxml` y `javafx-swing`, que Calend
 
 ## 2. Estado de los criterios
 
-Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 24 pruebas, 0 fallos, 0 omitidas (NixOS).
+Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 30 pruebas, 0 fallos, 0 omitidas (NixOS). En Windows, `./gradlew check` pasó en la ejecución #1 de Actions sobre `dfd5a82`; los cambios posteriores a ese commit **aún no se han ejecutado en Windows**.
 
 | ID | Estado | Evidencia |
 |---|---|---|
-| P0-01 | **Cumplido** en Linux | `DatabaseTest.p001*` y `BackupTest.p001BackupFileHasNoPlaintext`: clave correcta, incorrecta, vacía y sin clave; sin texto en claro en la base, `-wal`, `-shm` ni `.sayabbak`, con pruebas de control |
-| P0-02 | **Cumplido** en Linux | `DatabaseTest.p002*`: esquema idéntico byte a byte, todos sus objetos presentes y claves foráneas activas |
-| P0-03 | **Cumplido** en Linux | `DatabaseTest.p003*`: la cerrada rechaza `UPDATE`, `DELETE`, `REPLACE` y `ON CONFLICT`; la abierta los admite |
-| P0-04 | **Cumplido** en Linux | `BackupTest.p004*`: verificación, alteración de cabecera y contenido, truncado, manifiesto, restauración y rechazo de directorio no vacío |
-| P0-05 | **Cumplido** en Linux | `LoggingTest`: ni contraseña ni textos de prueba en `java.util.logging`, salidas, log ni mensajes de excepción |
-| P0-06 | **Inspección aprobada; prueba pendiente del usuario** | Capturas `01` a `07` revisadas por el usuario al cerrar la subetapa c. Diferencias con el diseño en la sección 3 |
-| P0-07 | **Pendiente del usuario** | Captura `05`. Una sonda automática abrió la app y obtuvo 1 página en el visor |
+| P0-01 | **Cumplido** (Linux; Windows en `dfd5a82`) | `DatabaseTest.p001*` y `BackupTest.p001BackupFileHasNoPlaintext`: clave correcta, incorrecta, vacía y sin clave; sin texto en claro en la base, `-wal`, `-shm` ni `.sayabbak`, con pruebas de control |
+| P0-02 | **Cumplido** (Linux; Windows en `dfd5a82`) | `DatabaseTest.p002*`: esquema idéntico byte a byte, todos sus objetos presentes y claves foráneas activas |
+| P0-03 | **Cumplido** (Linux; Windows en `dfd5a82`) | `DatabaseTest.p003*`: la cerrada rechaza `UPDATE`, `DELETE`, `REPLACE` y `ON CONFLICT`; la abierta los admite |
+| P0-04 | **Cumplido** (Linux; Windows en `dfd5a82`) | `BackupTest.p004*`: verificación, alteración de cabecera y contenido, truncado, manifiesto, restauración y rechazo de directorio no vacío |
+| P0-05 | **Cumplido** (Linux; Windows en `dfd5a82`) | `LoggingTest`: ni contraseña ni textos de prueba en `java.util.logging`, salidas, log ni mensajes de excepción |
+| P0-06 | **Pendiente de capturas en Windows** | Capturas `01` a `07`, generadas en Linux y revisadas por el usuario al cerrar la subetapa c. Diferencias con el diseño en la sección 3 |
+| P0-07 | **Pendiente del usuario** | Captura `05` |
 | P0-08 | **Cumplido** | Bitácora en la sección 3 |
 | P0-09 | **Pendiente del usuario** | `./gradlew run` arranca sin errores; solución de GTK en la sección 4 |
-| P0-10 | **Pendiente**: existe, sin ejecutar | `.github/workflows/windows-package.yml`; `actionlint` 1.7.12 sin avisos. En Linux, el mismo `jpackage --type app-image` produjo 131 MB que arrancan; con esos módulos funcionó el flujo completo |
+| P0-10 | **Cumplido** | [Ejecución #1](https://github.com/Angel-Alonso-DS/Sayab/actions/runs/51266783391) de `windows-package`, por push de `dfd5a82` (2026-12-23 06:32 UTC): todos los pasos en verde. Artefactos `sayab-installer` (61,7 MB) y `sayab-app-image` (66,9 MB); son los tamaños de descarga de cada artefacto según la API, no el del `.msi` |
 | P0-11 | **Pendiente del usuario** | Pasos en la sección 6 |
 
 ## 3. Bitácora de interfaz
@@ -48,7 +48,7 @@ Una iteración es una ronda de ajustes seguida de un nuevo renderizado, después
 | Pantalla | Iteraciones | Problemas y solución |
 |---|---|---|
 | Común (menú, cabecera, tema) | 2 | AtlantaFX ya da estilo a `.sidebar` y aparecía una línea: se renombró la clase. Sin negritas en NixOS, porque JavaFX no usa los pesos de una fuente variable (Noto Sans): en Linux se fija DejaVu Sans |
-| Agenda | 4 | Ver la lista siguiente |
+| Agenda | 5 | Ver la lista siguiente |
 | Ficha del paciente | 0 propias | `TableView` de AtlantaFX aceptó la guía con CSS en la primera versión |
 | Visor de PDF | 0 propias | Sin problemas |
 | Acceso | 0 propias | Sin problemas |
@@ -59,13 +59,14 @@ Agenda:
 3. Las líneas de hora tienen un margen de 4 px fijado en Java, imposible de quitar con CSS: se ocultan y se dibujan con un fondo repetido.
 4. En la vista de día, la columna de horas no coincidía con la cuadrícula: CalendarFX estira una y no la otra. Se fija la altura de hora y la altura máxima en Java.
 5. La captura real en mosaico mostró botones reducidos a «…» y líneas con huecos: botones sin encogimiento y tamaño mínimo de ventana (1100×700).
+6. (Auditoría, AUDP0-01) Con la ventana baja, la tarde quedaba fuera de alcance: los contenedores no se encogían. Se permite que se encojan, las horas se desplazan con la rueda y con barra, y la columna derecha se desplaza aparte.
 
 El CSS solo no bastó: los problemas 3 y 4 obligaron a leer el código fuente de CalendarFX y dependen de detalles internos que pueden cambiar entre versiones.
 
 **Avisos de CSS.** La prueba inicial con `CalendarView` y AtlantaFX emitía `Could not resolve '-fx-text-background-color'` (62 avisos) y `ClassCastException: String cannot be cast to Paint` en los botones de su barra (6) y en el buscador de GemsFX (1). Las pantallas actuales no emiten ninguno: no usan esos componentes y `theme.css` define los colores que CalendarFX espera del tema por defecto. La causa exacta de las `ClassCastException` **no se diagnosticó**.
 
 **Abierto:**
-- Por debajo de 1100×700 el contenido se recorta. Un gestor en mosaico ignora el tamaño mínimo. Si la pantalla es menor que 1280×832, la ventana se maximiza y no excede el área visible (subetapa d; no probado en Windows). La predicción `08` muestra solo de 7:00 a 13:00 a 1366×768 con 125 %.
+- Por debajo de 1100×700 las horas y la columna derecha se desplazan en vertical, pero a lo ancho los nombres de las citas se cortan («Prueba»). Un gestor en mosaico ignora el tamaño mínimo y puede recortar por la derecha. Si la pantalla es menor que 1280×832, la ventana se maximiza.
 - La cita cancelada se ve igual que las demás en la cuadrícula. El diseño no define cómo mostrarla.
 - El bloqueo de edición de CalendarFX (doble clic, arrastre, menú contextual) no tiene prueba automatizada.
 
@@ -87,9 +88,8 @@ El CSS solo no bastó: los problemas 3 y 4 obligaron a leer el código fuente de
 - Avisos al arrancar: «Unsupported JavaFX configuration» (JavaFX en el classpath) y SLF4J sin proveedor.
 
 ### Windows
-**Nada verificado todavía.** Puntos a observar en la primera ejecución:
-- Las pruebas del driver cifrado y de bloqueo de archivos (`-shm`, copia de la base, renombrados) nunca se han ejecutado en Windows.
-- El instalador MSI depende de WiX 5.0.2 con el `jpackage` de Temurin 25.
+La ejecución #1 (`dfd5a82`) pasó las pruebas, generó el app-image e instaló WiX 5.0.2 para construir el MSI, sin problemas que corregir. **Sin verificar:** instalar y usar la app.
+- La publicación del respaldo con enlace duro (posterior a `dfd5a82`) no se ha ejecutado en Windows.
 - El instalador no está firmado: se espera una advertencia de SmartScreen y pide permisos de administrador.
 - `workflow_dispatch` solo muestra el botón manual cuando el archivo está en la rama por defecto; el disparo real es el push.
 
@@ -97,12 +97,12 @@ El CSS solo no bastó: los problemas 3 y 4 obligaron a leer el código fuente de
 
 **Verificados (en Linux):** el driver cifra la base, `-wal` y `-shm`; el esquema v2 se aplica sin cambios; la copia del archivo cifrado funciona sin la API de respaldo; CalendarFX funciona con JavaFX 27; el runtime reducido incluye lo necesario y da fechas en español.
 
-**Sin verificar:** todo el comportamiento en Windows 11 (pruebas, empaquetado, instalación, tipografía, escala de pantalla, memoria y tamaños); el equipo y la resolución de la doctora; que el bloqueo de edición de CalendarFX resista la interacción manual.
+**Verificados en Windows (runner, `dfd5a82`):** P0-01 a P0-05 y el empaquetado. **Sin verificar:** instalación y uso en Windows 11 (tipografía, escala de pantalla, memoria, tamaños instalados y tiempo de apertura); el equipo y la resolución de la doctora; que el bloqueo de edición de CalendarFX resista la interacción manual.
 
 ## Riesgos
 
 1. **Detalles internos de CalendarFX** (iteraciones 3 y 4): las líneas de hora se sustituyen por un fondo que repite la altura de hora fijada en Java, y la altura máxima de las vistas compensa que CalendarFX estire la cuadrícula y no la columna de horas. Una actualización de la biblioteca puede romperlo sin error de compilación; hay que revisar las capturas en cada cambio de versión.
-2. **Pantallas pequeñas:** a 1366×768 con 125 % la predicción muestra la agenda recortada.
+2. **Pantallas pequeñas:** a 1366×768 con 125 % la simulación en Linux muestra de 7:00 a 12:00 y hay que desplazarse para ver el resto (`08`, `09`, `10`). Sin comprobar en Windows.
 3. **CalendarFX** está compilado para JavaFX 23; funciona con 27, sin garantía de su autor para esa versión en lo revisado.
 4. **Documentos en claro** en disco (frente a RNF-02).
 5. **Inmutabilidad limitada** del esquema v2 (ver abajo).
@@ -148,7 +148,7 @@ Si solo falla el instalador, el app-image ya estará subido.
 **Pantalla**
 
 9. Anotar la resolución y la escala nativas (Configuración → Sistema → Pantalla), abrir la app y capturar con `Win+Shift+S`.
-10. Cambiar a **1366×768** y escala **125 %**, reiniciar la app y capturar. Anotar: si la ventana cabe, qué horas se ven, si aparecen «…» y si se puede usar el menú.
+10. Cambiar a **1366×768** y escala **125 %**, reiniciar la app y capturar. En «Agenda», girar la rueda sobre las horas hasta las 18:00, en Semana y en Día, y capturar. Anotar: si la ventana cabe, si se llega a las 18:00, si aparecen «…» y si se puede usar el menú.
 11. Restaurar la configuración original.
 
 Para repetir desde cero: cerrar la app y borrar `%USERPROFILE%\SayabPoC`. Las citas quedan en la semana en que se creó la base.
@@ -186,7 +186,7 @@ Fuente: [documentación del cifrado](https://utelle.github.io/SQLite3MultipleCip
 
 ### Tiempo de apertura de la base
 
-NixOS, AMD Ryzen 5 7235HS, datos ficticios, 3 ejecuciones en JVM nueva con 11 aperturas y cierres cada una:
+Medición puntual en NixOS, AMD Ryzen 5 7235HS, datos ficticios, 3 ejecuciones en JVM nueva con 11 aperturas y cierres cada una:
 
 | Medida | Resultado |
 |---|---|
@@ -210,11 +210,13 @@ Con `recursive_triggers=OFF` (valor por defecto), `INSERT OR REPLACE` y `REPLACE
 - Pantallas: acceso (contraseña), agenda semanal y diaria, ficha del paciente (Resumen) y visor de PDF. Menú lateral con tres entradas: Paciente, Agenda y Documento.
 - La base se abre y los datos se leen en un `Task`; el PDF se renderiza en otro. Ambos muestran `ProgressIndicator`.
 - CalendarFX funciona con JavaFX 27. Se usan `DetailedWeekView`, `DetailedDayView` y `YearMonthView`, no `CalendarView`, cuya barra trae funciones de edición fuera de alcance. No se sustituyó la biblioteca.
-- Capturas en `docs/hitos/capturas/`: `01` a `05` se generan con `nix develop -c ./gradlew screenshots` (`scene.snapshot` a 1280×832). `06` y `07` son capturas reales de la ventana con `grim -T` en Hyprland: flotante a 1280×832 y en mosaico a 950×509. `08` es una **predicción** del tamaño que deja Windows a 1366×768 con escala de 125 %, generada en Linux.
+- Capturas en `docs/hitos/capturas/`: `01` a `05` se generan con `nix develop -c ./gradlew screenshots` (`scene.snapshot` a 1280×832). `06` y `07` son capturas reales de la ventana con `grim -T` en Hyprland: flotante a 1280×832 y en mosaico a 950×509. `08` a `10` son una **simulación** en Linux del tamaño que deja Windows a 1366×768 con escala de 125 %: semana al abrir, semana desplazada y día desplazado. `./gradlew screenshots` falla si las 18:00 no se alcanzan.
 
 ### Para el diseño C5
 
-Los archivos temporales del respaldo deben crearse en una carpeta **local**, no en la carpeta destino, que puede estar sincronizada con la nube. Hoy `create` y `verify` crean `.sayab-backup-*` y `.sayab-verify-*` junto al archivo: contienen la base cifrada y el respaldo cifrado, nunca texto en claro, pero la nube podría subirlos a medias. Al moverlos a otro volumen, el renombrado atómico final dejará de ser posible y habrá que rediseñar ese paso.
+- Los archivos temporales del respaldo deben crearse en una carpeta **local**, no en la carpeta destino, que puede estar sincronizada con la nube. Hoy `create` y `verify` crean `.sayab-backup-*` y `.sayab-verify-*` junto al archivo: contienen la base cifrada y el respaldo cifrado, nunca texto en claro, pero la nube podría subirlos a medias.
+- **La restauración crea los documentos en claro junto al destino** (AUDP0-08), en `.sayab-restore-*`, antes de darles su nombre final. Si la carpeta que contiene el destino está sincronizada, la nube puede subirlos.
+- El respaldo se publica sin sobrescribir, con un enlace duro. Si los temporales pasan a otro volumen, o el destino no admite enlaces (exFAT), se copia con creación exclusiva: no sobrescribe, pero no es atómico.
 
 ### Otros límites
 - Verificar y restaurar cargan el respaldo completo en memoria.
