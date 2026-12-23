@@ -1,0 +1,99 @@
+name: windows-package
+
+on:
+  push:
+    branches: [poc-javafx]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: 0.0.1
+  # Modules of the bundled runtime. jdk.localedata provides the Spanish dates.
+  APP_MODULES: java.base,java.desktop,java.logging,java.sql,java.xml,jdk.localedata,jdk.unsupported
+  # WiX 5 is the newest release that jpackage supports and that needs no licence acceptance.
+  WIX_VERSION: 5.0.2
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Test on Windows (encrypted SQLite and P0-01 to P0-05)
+        shell: bash
+        run: ./gradlew check --no-daemon
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports
+          path: build/reports/tests
+
+      - name: Build app-image
+        shell: bash
+        run: |
+          ./gradlew jpackageInput --no-daemon
+          jpackage --type app-image --name Sayab --app-version "$APP_VERSION" \
+            --input build/jpackage/input --main-jar "sayab-$APP_VERSION.jar" \
+            --main-class app.sayab.Launcher \
+            --add-modules "$APP_MODULES" \
+            --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --include-locales=es-MX" \
+            --java-options --enable-native-access=ALL-UNNAMED \
+            --dest build/jpackage/app-image
+
+      - name: Compress app-image
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/jpackage/app-image/Sayab -DestinationPath build/jpackage/Sayab-app-image.zip
+          $unpacked = (Get-ChildItem build/jpackage/app-image/Sayab -Recurse -File | Measure-Object Length -Sum).Sum
+          $zipped = (Get-Item build/jpackage/Sayab-app-image.zip).Length
+          "app-image: {0:N1} MB, zip: {1:N1} MB" -f ($unpacked / 1MB), ($zipped / 1MB) >> $env:GITHUB_STEP_SUMMARY
+
+      # Uploaded before the installer is attempted, so that an installer failure cannot lose it.
+      - name: Upload app-image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sayab-app-image
+          path: build/jpackage/Sayab-app-image.zip
+          if-no-files-found: error
+
+      - name: Install WiX
+        shell: bash
+        run: |
+          dotnet tool install --global wix --version "$WIX_VERSION"
+          wix extension add --global "WixToolset.Util.wixext/$WIX_VERSION"
+          wix extension add --global "WixToolset.UI.wixext/$WIX_VERSION"
+
+      - name: Build installer
+        shell: bash
+        run: |
+          jpackage --type msi --name Sayab --app-version "$APP_VERSION" \
+            --app-image build/jpackage/app-image/Sayab --win-menu \
+            --dest build/jpackage/installer
+
+      - name: Report installer size
+        shell: pwsh
+        run: |
+          Get-ChildItem build/jpackage/installer -File | ForEach-Object {
+            "installer {0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sayab-installer
+          path: build/jpackage/installer/*.msi
+          if-no-files-found: error

@@ -57,6 +57,13 @@ tasks.named('run', JavaExec) {
     doFirst { nativeCacheDirs.each { it.get().asFile.mkdirs() } }
 }
 
+// The jars that jpackage turns into the Windows application (see windows-package.yml).
+tasks.register('jpackageInput', Sync) {
+    from tasks.named('jar')
+    from configurations.runtimeClasspath
+    into layout.buildDirectory.dir('jpackage/input')
+}
+
 // Renders the screens to docs/hitos/capturas/.
 tasks.register('screenshots', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
