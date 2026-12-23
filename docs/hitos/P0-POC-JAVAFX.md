@@ -23,11 +23,11 @@ Pantallas o flujos distintos de los anteriores · gestión definitiva de claves 
 
 | ID | Criterio | Método |
 |---|---|---|
-| P0-01 | Con la contraseña correcta la base abre; con una incorrecta, falla. El archivo en disco no contiene en claro una cadena de prueba conocida (por ejemplo, el nombre de un paciente ficticio) | T |
+| P0-01 | Con la contraseña correcta la base abre; con una incorrecta, falla. El archivo en disco no contiene en claro una cadena de prueba conocida (por ejemplo, el nombre de un paciente ficticio); tampoco la contienen los archivos `-wal` y `-shm` | T |
 | P0-02 | El esquema v2 se aplica sin cambios y las claves foráneas están activas | T |
 | P0-03 | Una consulta **cerrada** rechaza UPDATE y DELETE (triggers); una **abierta** los admite | T |
 | P0-04 | El respaldo se crea cifrado y se verifica (los hashes coinciden). Si se altera un solo byte, la verificación falla. La restauración en una carpeta vacía reproduce los datos y los documentos | T |
-| P0-05 | Tras operar con datos ficticios, ni el log de la app ni las salidas de error contienen textos clínicos de prueba | T |
+| P0-05 | Tras operar con datos ficticios, ni el log de la app ni las salidas de error contienen textos clínicos de prueba; la contraseña no aparece en logs ni en mensajes de error | T |
 | P0-06 | Agenda y ficha del paciente siguen la guía visual. Capturas en `docs/hitos/capturas/` | I + P |
 | P0-07 | El PDF de prueba se ve dentro de la app | P |
 | P0-08 | **Bitácora de interfaz:** por pantalla, cuántas iteraciones de ajuste hicieron falta y qué problemas dio el CSS de JavaFX o AtlantaFX | I |
@@ -36,6 +36,14 @@ Pantallas o flujos distintos de los anteriores · gestión definitiva de claves 
 | P0-11 | En Windows 11 (usuario): RAM total con la agenda abierta (suma de todos los procesos en el Administrador de tareas) y tamaño del instalador | M |
 
 **Decisión tras el hito (la toma el usuario):** si P0-06 o P0-08 muestran que la interfaz no alcanza el diseño o que la IA pelea con el CSS, se pasa a la alternativa (Tauri + React + sidecar Java). Si falla P0-01 o P0-04, se reevalúa el cifrado antes de cambiar de stack.
+
+## Ajustes aprobados al plan (22-dic-2026)
+
+- **Copia de la base:** vía preferida: cerrar escrituras, `PRAGMA wal_checkpoint(TRUNCATE)`, copiar el archivo ya cifrado y verificar la copia abriéndola con la contraseña. La API de respaldo de SQLite se prueba solo si esto falla.
+- **Documentos:** pueden quedar en claro en disco durante P0 (límite frente a RNF-02, a documentar), pero dentro del `.sayabbak` van cifrados.
+- **Respaldo:** PBKDF2-HMAC-SHA256 con 600 000 iteraciones o más, sal y nonce aleatorios, y cabecera con versión de formato. El informe documenta los parámetros de cifrado de la base.
+- **Workflow de Windows:** instala WiX con `dotnet tool install --global wix` y sube siempre, además del instalador, un app-image comprimido como artefacto separado.
+- **CalendarFX:** si no funciona con JavaFX 27, detenerse e informar antes de sustituirlo.
 
 ## Informe de cierre
 
