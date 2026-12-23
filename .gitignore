@@ -18,3 +18,8 @@ result-*
 respaldos/
 documentos/
 *.sayabbak
+
+# Datos de la app aunque se guarden en otra carpeta del repositorio
+documents/
+*.log
+poc-data/
