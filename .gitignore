@@ -1,0 +1,20 @@
+# Referencias locales que no se publican (pueden contener datos de ejemplo del diseño)
+.local/
+
+# Gradle / Java
+.gradle/
+build/
+*.class
+
+# Nix
+result
+result-*
+.direnv/
+
+# Datos locales de la app: nunca se publican
+*.db
+*.db-wal
+*.db-shm
+respaldos/
+documentos/
+*.sayabbak
