@@ -27,7 +27,7 @@ Fuente: [documentación del cifrado](https://utelle.github.io/SQLite3MultipleCip
 ## Manejo de la contraseña
 
 - `char[]` en la API de Sayab y en PBKDF2 (`PBEKeySpec.clearPassword`; los bytes derivados se ponen a cero).
-- **No** se puede borrar de memoria: el `String` que exige el driver, las propiedades que conserva la conexión, la sentencia `PRAGMA key`, la memoria nativa de SQLite y las copias internas del JDK (`SecretKeySpec`).
+- **No** se puede borrar de memoria: el `String` que devuelve `PasswordField.getText()` (y el texto que el control guarda internamente), el `String` que exige el driver, las propiedades que conserva la conexión, la sentencia `PRAGMA key`, la memoria nativa de SQLite y las copias internas del JDK (`SecretKeySpec`).
 
 ## Tiempo de apertura de la base
 
@@ -49,6 +49,53 @@ Con `recursive_triggers=OFF` (valor por defecto), `INSERT OR REPLACE` y `REPLACE
 
 - `signos_vitales`, `notas_correccion` y `documentos` ligados a una consulta cerrada **no están protegidos** por triggers: admiten cambios y borrado.
 - Los triggers protegen contra errores de la aplicación, **no contra quien tenga la contraseña** y edite la base con otra herramienta: puede dejar `recursive_triggers` desactivado o eliminar los triggers.
+
+## Interfaz (subetapa c)
+
+- Pantallas: acceso (contraseña), agenda semanal y diaria, ficha del paciente (Resumen) y visor de PDF. Menú lateral con tres entradas: Paciente, Agenda y Documento.
+- La base se abre y los datos se leen en un `Task`; el PDF se renderiza en otro. Ambos muestran `ProgressIndicator`.
+- CalendarFX funciona con JavaFX 27. Se usan `DetailedWeekView`, `DetailedDayView` y `YearMonthView`, no `CalendarView`, cuya barra trae funciones de edición fuera de alcance. No se sustituyó la biblioteca.
+- Capturas en `docs/hitos/capturas/`: `01` a `05` se generan con `nix develop -c ./gradlew screenshots` (`scene.snapshot` a 1280×832). `06` y `07` son capturas reales de la ventana con `grim -T` en Hyprland: flotante a 1280×832 y en mosaico a 950×509.
+
+### Bitácora de interfaz (P0-08)
+
+Una iteración es una ronda de ajustes seguida de un nuevo renderizado, después de la primera versión.
+
+| Pantalla | Iteraciones | Problemas y solución |
+|---|---|---|
+| Común (menú, cabecera, tema) | 2 | AtlantaFX ya da estilo a `.sidebar` y aparecía una línea: se renombró la clase. Sin negritas en NixOS, porque JavaFX no usa los pesos de una fuente variable (Noto Sans): en Linux se fija DejaVu Sans |
+| Agenda | 4 | Ver la lista siguiente |
+| Ficha del paciente | 0 propias | `TableView` de AtlantaFX aceptó la guía con CSS en la primera versión |
+| Visor de PDF | 0 propias | Sin problemas |
+| Acceso | 0 propias | Sin problemas |
+
+Agenda:
+1. La primera compilación falló: el constructor de `WeekDayHeaderCell` exige la vista.
+2. Separadores de día con ancho 0 y horas con un selector propio (`.time-scale`): resuelto con CSS. Línea roja y fondo de fin de semana del mini calendario: resuelto con CSS.
+3. Las líneas de hora tienen un margen de 4 px fijado en Java, imposible de quitar con CSS: se ocultan y se dibujan con un fondo repetido.
+4. En la vista de día, la columna de horas no coincidía con la cuadrícula: CalendarFX estira una y no la otra. Se fija la altura de hora y la altura máxima en Java.
+5. La captura real en mosaico mostró botones reducidos a «…» y líneas con huecos: botones sin encogimiento y tamaño mínimo de ventana (1100×700).
+
+El CSS solo no bastó: los problemas 3 y 4 obligaron a leer el código fuente de CalendarFX y dependen de detalles internos que pueden cambiar entre versiones.
+
+**Avisos de CSS.** La prueba inicial con `CalendarView` y AtlantaFX emitía `Could not resolve '-fx-text-background-color'` (62 avisos) y `ClassCastException: String cannot be cast to Paint` en los botones de su barra (6) y en el buscador de GemsFX (1). Las pantallas actuales no emiten ninguno: no usan esos componentes y `theme.css` define los colores que CalendarFX espera del tema por defecto. La causa exacta de las `ClassCastException` **no se diagnosticó**.
+
+**Abierto:**
+- Por debajo de 1100×700 el contenido se recorta. Un gestor en mosaico ignora el tamaño mínimo. En pantallas de menos de 832 px de alto no está probado.
+- La cita cancelada se ve igual que las demás en la cuadrícula. El diseño no define cómo mostrarla.
+- El bloqueo de edición de CalendarFX (doble clic, arrastre, menú contextual) no tiene prueba automatizada.
+
+### Diferencias con el diseño oficial (para P0-06)
+
+- Sin buscador, filtro ni «Agendar cita»: son funciones fuera de P0.
+- Menú con «Paciente» y «Documento», que no están en el diseño; sin Inicio, Perfil, Configuración ni Cerrar sesión.
+- Las citas duran 30 minutos y ocupan media fila. En la semana se muestra solo «Prueba NN» porque el nombre completo no cabe.
+- El texto marfil sobre el gris de las citas, tomado del diseño, tiene un contraste aproximado de 2:1. Conviene revisarlo en la fase de diseño.
+- Tipografía distinta: DejaVu Sans en Linux; en Windows será la del sistema (**sin verificar**).
+
+## Para el diseño C5
+
+Los archivos temporales del respaldo deben crearse en una carpeta **local**, no en la carpeta destino, que puede estar sincronizada con la nube. Hoy `create` y `verify` crean `.sayab-backup-*` y `.sayab-verify-*` junto al archivo: contienen la base cifrada y el respaldo cifrado, nunca texto en claro, pero la nube podría subirlos a medias. Al moverlos a otro volumen, el renombrado atómico final dejará de ser posible y habrá que rediseñar ese paso.
 
 ## Límites
 
