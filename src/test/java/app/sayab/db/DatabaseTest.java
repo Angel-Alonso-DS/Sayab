@@ -18,6 +18,7 @@ import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.mc.SQLiteMCChacha20Config;
 
 class DatabaseTest {
 
@@ -132,6 +133,60 @@ class DatabaseTest {
                     () -> statement.executeUpdate("DELETE FROM consultas WHERE id = 1"));
             assertEquals(before, TestData.rows(database.connection(), select));
         }
+    }
+
+    @Test
+    void p003ClosedConsultationRejectsReplaceAndUpsert() throws Exception {
+        TestData.seeded(directory).close();
+        // A reopened connection, to check that the pragma is set on every connection.
+        try (Database database = Database.open(
+                        directory.resolve(Database.FILE_NAME), TestData.password());
+                Statement statement = database.connection().createStatement()) {
+            assertEquals(List.of("1|"),
+                    TestData.rows(database.connection(), "PRAGMA recursive_triggers"));
+            String select = "SELECT * FROM consultas ORDER BY id";
+            List<String> before = TestData.rows(database.connection(), select);
+            String values = " (id, paciente_id, medico_id, diagnostico) VALUES (1, 1, 1, 'x')";
+
+            for (String sql : List.of(
+                    "INSERT OR REPLACE INTO consultas" + values,
+                    "REPLACE INTO consultas" + values,
+                    "INSERT INTO consultas" + values
+                            + " ON CONFLICT(id) DO UPDATE SET diagnostico = 'x'",
+                    "UPDATE OR REPLACE consultas SET id = 1 WHERE id = 2")) {
+                SQLException error =
+                        assertThrows(SQLException.class, () -> statement.executeUpdate(sql), sql);
+                assertTrue(error.getMessage().contains("consulta cerrada"), sql);
+                assertEquals(before, TestData.rows(database.connection(), select), sql);
+            }
+        }
+    }
+
+    /** Control for the previous test: without the pragma the closed row is overwritten. */
+    @Test
+    void p003ReplaceOverwritesClosedConsultationWithoutRecursiveTriggers() throws Exception {
+        try (Database database = TestData.seeded(directory);
+                Statement statement = database.connection().createStatement()) {
+            statement.execute("PRAGMA recursive_triggers = OFF");
+            statement.executeUpdate("REPLACE INTO consultas (id, paciente_id, medico_id)"
+                    + " VALUES (1, 1, 1)");
+            assertEquals(List.of("abierta|"), TestData.rows(database.connection(),
+                    "SELECT estado FROM consultas WHERE id = 1"));
+        }
+    }
+
+    @Test
+    void databaseKeyIsDerivedWithTheConfiguredIterations() throws Exception {
+        TestData.seeded(directory).close();
+        String url = "jdbc:sqlite:" + directory.resolve(Database.FILE_NAME);
+        String key = new String(TestData.password());
+
+        assertEquals(600_000, Database.KDF_ITERATIONS);
+        // The library default, 64 007 iterations, derives a different key.
+        assertThrows(SQLException.class, () -> SQLiteMCChacha20Config.getDefault()
+                .withKey(key).build().createConnection(url).close());
+        SQLiteMCChacha20Config.getDefault().setKdfIter(600_000)
+                .withKey(key).build().createConnection(url).close();
     }
 
     @Test

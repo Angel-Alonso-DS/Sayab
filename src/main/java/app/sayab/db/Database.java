@@ -19,6 +19,9 @@ public final class Database implements AutoCloseable {
     public static final String FILE_NAME = "sayab.db";
     public static final String SCHEMA_RESOURCE = "/esquema_kanara_v2.sql";
 
+    /** PBKDF2 iterations of the database key, the same as those of the backup key. */
+    static final int KDF_ITERATIONS = 600_000;
+
     private static final Logger LOG = Logger.getLogger(Database.class.getName());
 
     private final Connection connection;
@@ -80,11 +83,15 @@ public final class Database implements AutoCloseable {
     private static Connection connect(Path file, char[] password) throws SQLException {
         // The driver only accepts the key as a String, which cannot be wiped from memory.
         Connection connection = SQLiteMCChacha20Config.getDefault()
+                .setKdfIter(KDF_ITERATIONS)
                 .withKey(new String(password))
                 .build()
                 .createConnection("jdbc:sqlite:" + file.toAbsolutePath());
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA foreign_keys = ON");
+            // Without it, REPLACE deletes rows without firing the delete triggers that keep
+            // closed consultations immutable.
+            statement.execute("PRAGMA recursive_triggers = ON");
         } catch (SQLException e) {
             connection.close();
             throw e;
