@@ -8,11 +8,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -72,11 +74,45 @@ public final class BackupService {
             Path partial = work.resolve("backup.part");
             write(files, partial, password);
             verify(partial, password);
-            Files.move(partial, target, StandardCopyOption.ATOMIC_MOVE);
+            publish(partial, target);
         } finally {
             deleteRecursively(work);
         }
         LOG.info("Backup created");
+    }
+
+    /**
+     * Gives the verified file its final name without ever overwriting: an atomic move would
+     * replace a file created since the first check. A hard link fails instead, atomically. The
+     * partial file is removed with the work directory.
+     */
+    static void publish(Path partial, Path target) throws IOException {
+        try {
+            Files.createLink(target, partial);
+        } catch (FileAlreadyExistsException e) {
+            throw e;
+        } catch (FileSystemException | UnsupportedOperationException e) {
+            // File systems such as exFAT have no hard links.
+            copyToNewFile(partial, target);
+        }
+    }
+
+    /** Copies into a file that must not exist. Not atomic, but it never overwrites. */
+    static void copyToNewFile(Path source, Path target) throws IOException {
+        OutputStream out = Files.newOutputStream(
+                target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        boolean complete = false;
+        try {
+            try (out) {
+                Files.copy(source, out);
+            }
+            complete = true;
+        } finally {
+            if (!complete) {
+                // Only reached for a file that this call created.
+                Files.deleteIfExists(target);
+            }
+        }
     }
 
     /**
