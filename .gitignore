@@ -23,3 +23,9 @@ documentos/
 documents/
 *.log
 poc-data/
+
+# Archivos generados por el IDE (Eclipse / Java)
+.classpath
+.project
+.settings/
+bin/
