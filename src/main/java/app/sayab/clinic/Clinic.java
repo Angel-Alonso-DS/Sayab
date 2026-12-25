@@ -9,6 +9,7 @@ public final class Clinic {
     private final Profile profile;
     private final Patients patients;
     private final Appointments appointments;
+    private final Notes notes;
 
     /** The clock sets the record timestamps and what "today" is. */
     public Clinic(Database database, Clock clock) {
@@ -16,6 +17,7 @@ public final class Clinic {
         profile = new Profile(store);
         patients = new Patients(store);
         appointments = new Appointments(store, patients);
+        notes = new Notes(store, patients);
     }
 
     public Profile profile() {
@@ -28,5 +30,9 @@ public final class Clinic {
 
     public Appointments appointments() {
         return appointments;
+    }
+
+    public Notes notes() {
+        return notes;
     }
 }
