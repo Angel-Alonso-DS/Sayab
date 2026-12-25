@@ -238,7 +238,13 @@ final class AgendaView extends HBox {
         control.setEnableHyperlinks(false);
         control.setToday(today);
         control.getCalendarSources().setAll(source);
-        // Disable every built-in way of creating, editing or inspecting entries.
+        // Disable every built-in way of creating, editing or inspecting entries. CalendarFX
+        // looks for a writable calendar before it calls the entry factory, and warns with a
+        // dialog if there is none (one per mouse movement while dragging). Handing it a read
+        // only calendar makes it give up silently.
+        Calendar<Void> nowhere = new Calendar<>();
+        nowhere.setReadOnly(true);
+        control.setDefaultCalendarProvider(dateControl -> nowhere);
         control.setEntryFactory(parameter -> null);
         control.setEntryDetailsCallback(parameter -> null);
         control.setDateDetailsCallback(parameter -> null);

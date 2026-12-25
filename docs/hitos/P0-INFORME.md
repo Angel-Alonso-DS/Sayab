@@ -25,7 +25,7 @@ Cambios respecto al plan: se declaran `javafx-fxml` y `javafx-swing`, que Calend
 
 ## 2. Estado de los criterios
 
-Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 30 pruebas, 0 fallos, 0 omitidas (NixOS). En Windows, `./gradlew check` pasó en la ejecución #1 de Actions sobre `dfd5a82`; los cambios posteriores a ese commit **aún no se han ejecutado en Windows**.
+Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 32 pruebas, 0 fallos, 0 omitidas (NixOS, con sesión gráfica). En Windows, `./gradlew check` pasó en la ejecución #1 de Actions sobre `dfd5a82`; los cambios posteriores a ese commit **aún no se han ejecutado en Windows**.
 
 | ID | Estado | Evidencia |
 |---|---|---|
@@ -37,7 +37,7 @@ Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 
 | P0-06 | **Pendiente de capturas en Windows** | Capturas `01` a `07`, generadas en Linux y revisadas por el usuario al cerrar la subetapa c. Diferencias con el diseño en la sección 3 |
 | P0-07 | **Pendiente del usuario** | Captura `05` |
 | P0-08 | **Cumplido** | Bitácora en la sección 3 |
-| P0-09 | **Pendiente del usuario** | `./gradlew run` arranca sin errores; solución de GTK en la sección 4 |
+| P0-09 | **Pendiente del usuario** | El usuario halló que la agenda abría diálogos de CalendarFX (corregido; ver sección 3). Falta repetir la prueba manual |
 | P0-10 | **Cumplido** | [Ejecución #1](https://github.com/Angel-Alonso-DS/Sayab/actions/runs/51266783391) de `windows-package`, por push de `dfd5a82` (2026-12-23 06:32 UTC): todos los pasos en verde. Artefactos `sayab-installer` (61,7 MB) y `sayab-app-image` (66,9 MB); son los tamaños de descarga de cada artefacto según la API, no el del `.msi` |
 | P0-11 | **Pendiente del usuario** | Pasos en la sección 6 |
 
@@ -68,7 +68,9 @@ El CSS solo no bastó: los problemas 3 y 4 obligaron a leer el código fuente de
 **Abierto:**
 - Por debajo de 1100×700 las horas y la columna derecha se desplazan en vertical, pero a lo ancho los nombres de las citas se cortan («Prueba»). Un gestor en mosaico ignora el tamaño mínimo y puede recortar por la derecha. Si la pantalla es menor que 1280×832, la ventana se maximiza.
 - La cita cancelada se ve igual que las demás en la cuadrícula. El diseño no define cómo mostrarla.
-- El bloqueo de edición de CalendarFX (doble clic, arrastre, menú contextual) no tiene prueba automatizada.
+- `AgendaReadOnlyTest` comprueba el bloqueo de edición con eventos simulados (doble clic, arrastre y clic derecho, sobre cita y espacio vacío, en Semana y Día). No sustituye la prueba con ratón real. Necesita pantalla: sin ella se omite, y abre una ventana unos segundos durante `check`.
+
+**Defecto P0-09 (agenda de solo lectura).** El doble clic en un espacio vacío abría «No se puede crear un nuevo evento…», y un arrastre abría un diálogo por cada movimiento del ratón. Causa: `DateControl.createEntryAt` busca un calendario escribible **antes** de llamar a la fábrica y, si no hay, muestra la alerta. Solución con API pública: `setDefaultCalendarProvider` devuelve un calendario de solo lectura, con lo que la creación se abandona en silencio.
 
 ### Diferencias con el diseño oficial (para P0-06)
 
@@ -97,7 +99,7 @@ La ejecución #1 (`dfd5a82`) pasó las pruebas, generó el app-image e instaló 
 
 **Verificados (en Linux):** el driver cifra la base, `-wal` y `-shm`; el esquema v2 se aplica sin cambios; la copia del archivo cifrado funciona sin la API de respaldo; CalendarFX funciona con JavaFX 27; el runtime reducido incluye lo necesario y da fechas en español.
 
-**Verificados en Windows (runner, `dfd5a82`):** P0-01 a P0-05 y el empaquetado. **Sin verificar:** instalación y uso en Windows 11 (tipografía, escala de pantalla, memoria, tamaños instalados y tiempo de apertura); el equipo y la resolución de la doctora; que el bloqueo de edición de CalendarFX resista la interacción manual.
+**Verificados en Windows (runner, `dfd5a82`):** P0-01 a P0-05 y el empaquetado. **Sin verificar:** instalación y uso en Windows 11 (tipografía, escala de pantalla, memoria, tamaños instalados y tiempo de apertura); el equipo y la resolución de la doctora; que el bloqueo de edición de CalendarFX resista la interacción con ratón real.
 
 ## Riesgos
 
@@ -112,7 +114,7 @@ La ejecución #1 (`dfd5a82`) pasó las pruebas, generó el app-image e instaló 
 ### P0-07 y P0-09 (NixOS)
 1. `nix develop -c ./gradlew run`
 2. Escribir una contraseña de prueba y pulsar «Crear base de prueba».
-3. En «Agenda», alternar Semana y Día; intentar doble clic, arrastre y clic derecho sobre una cita. No debe cambiar nada.
+3. En «Agenda», alternar Semana y Día; en ambas vistas, hacer doble clic, arrastrar y hacer clic derecho sobre una cita y sobre un espacio vacío. No debe aparecer ningún diálogo ni menú, ni cambiar nada.
 4. En «Documento», confirmar que se ve el PDF.
 
 Datos en `build/poc-data/`; `./gradlew clean` los borra.
