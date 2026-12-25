@@ -1,6 +1,6 @@
 # Hito P0 — Informe de cierre
 
-**Rama:** `poc-javafx` · **Estado:** implementación completa y correcciones de la auditoría aplicadas. Pendientes del usuario: P0-06 (capturas en Windows), P0-07, P0-09 y P0-11.
+**Rama:** `poc-javafx` · **Estado:** implementación completa y correcciones aplicadas. Pendientes del usuario: P0-06 (capturas en Windows) y P0-11 (memoria, apertura y pantalla en Windows).
 
 La decisión sobre el stack la toma el usuario después de esas pruebas.
 
@@ -25,21 +25,21 @@ Cambios respecto al plan: se declaran `javafx-fxml` y `javafx-swing`, que Calend
 
 ## 2. Estado de los criterios
 
-Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 32 pruebas, 0 fallos, 0 omitidas (NixOS, con sesión gráfica). En Windows, `./gradlew check` pasó en la ejecución #1 de Actions sobre `dfd5a82`; los cambios posteriores a ese commit **aún no se han ejecutado en Windows**.
+Evidencia automática: `nix develop -c ./gradlew check` → `BUILD SUCCESSFUL`, 32 pruebas, 0 fallos, 0 omitidas (NixOS, con sesión gráfica). En Windows, `check` pasó en la [ejecución #3](https://github.com/Angel-Alonso-DS/Sayab/actions/runs/51699341449) de Actions sobre `4879b5b`: 32 pruebas, 0 fallos, con `AgendaReadOnlyTest` ejecutada (recuento reportado por el usuario).
 
 | ID | Estado | Evidencia |
 |---|---|---|
-| P0-01 | **Cumplido** (Linux; Windows en `dfd5a82`) | `DatabaseTest.p001*` y `BackupTest.p001BackupFileHasNoPlaintext`: clave correcta, incorrecta, vacía y sin clave; sin texto en claro en la base, `-wal`, `-shm` ni `.sayabbak`, con pruebas de control |
-| P0-02 | **Cumplido** (Linux; Windows en `dfd5a82`) | `DatabaseTest.p002*`: esquema idéntico byte a byte, todos sus objetos presentes y claves foráneas activas |
-| P0-03 | **Cumplido** (Linux; Windows en `dfd5a82`) | `DatabaseTest.p003*`: la cerrada rechaza `UPDATE`, `DELETE`, `REPLACE` y `ON CONFLICT`; la abierta los admite |
-| P0-04 | **Cumplido** (Linux; Windows en `dfd5a82`) | `BackupTest.p004*`: verificación, alteración de cabecera y contenido, truncado, manifiesto, restauración y rechazo de directorio no vacío |
-| P0-05 | **Cumplido** (Linux; Windows en `dfd5a82`) | `LoggingTest`: ni contraseña ni textos de prueba en `java.util.logging`, salidas, log ni mensajes de excepción |
+| P0-01 | **Cumplido** (Linux; Windows en `4879b5b`) | `DatabaseTest.p001*` y `BackupTest.p001BackupFileHasNoPlaintext`: clave correcta, incorrecta, vacía y sin clave; sin texto en claro en la base, `-wal`, `-shm` ni `.sayabbak`, con pruebas de control |
+| P0-02 | **Cumplido** (Linux; Windows en `4879b5b`) | `DatabaseTest.p002*`: esquema idéntico byte a byte, todos sus objetos presentes y claves foráneas activas |
+| P0-03 | **Cumplido** (Linux; Windows en `4879b5b`) | `DatabaseTest.p003*`: la cerrada rechaza `UPDATE`, `DELETE`, `REPLACE` y `ON CONFLICT`; la abierta los admite |
+| P0-04 | **Cumplido** (Linux; Windows en `4879b5b`) | `BackupTest.p004*`: verificación, alteración de cabecera y contenido, truncado, manifiesto, restauración y rechazo de directorio no vacío |
+| P0-05 | **Cumplido** (Linux; Windows en `4879b5b`) | `LoggingTest`: ni contraseña ni textos de prueba en `java.util.logging`, salidas, log ni mensajes de excepción |
 | P0-06 | **Pendiente de capturas en Windows** | Capturas `01` a `07`, generadas en Linux y revisadas por el usuario al cerrar la subetapa c. Diferencias con el diseño en la sección 3 |
-| P0-07 | **Pendiente del usuario** | Captura `05` |
+| P0-07 | **Cumplido** | El usuario comprobó en NixOS que el PDF se ve dentro de la app. Captura `05` |
 | P0-08 | **Cumplido** | Bitácora en la sección 3 |
-| P0-09 | **Pendiente del usuario** | El usuario halló que la agenda abría diálogos de CalendarFX (corregido; ver sección 3). Falta repetir la prueba manual |
-| P0-10 | **Cumplido** | [Ejecución #1](https://github.com/Angel-Alonso-DS/Sayab/actions/runs/51266783391) de `windows-package`, por push de `dfd5a82` (2026-12-23 06:32 UTC): todos los pasos en verde. Artefactos `sayab-installer` (61,7 MB) y `sayab-app-image` (66,9 MB); son los tamaños de descarga de cada artefacto según la API, no el del `.msi` |
-| P0-11 | **Pendiente del usuario** | Pasos en la sección 6 |
+| P0-09 | **Cumplido** | El usuario repitió la prueba con ratón real en NixOS (doble clic, arrastre y clic derecho, sobre cita y espacio vacío, en Semana y Día): sin diálogos ni cambios. El defecto que halló antes está en la sección 3 |
+| P0-10 | **Cumplido** | `windows-package` en verde por push: [ejecución #1](https://github.com/Angel-Alonso-DS/Sayab/actions/runs/51266783391) (`dfd5a82`) y [ejecución #3](https://github.com/Angel-Alonso-DS/Sayab/actions/runs/51699341449) (`4879b5b`, 2026-12-25 01:08 UTC) |
+| P0-11 | **Parcial**: pendiente del usuario | Tamaños (reportados por el usuario): app-image 117,0 MB descomprimido y 63,8 MB en zip; MSI 59,6 MB. Apertura de la base en NixOS: 534 ms. Faltan memoria, apertura en Windows y pantalla (sección 6) |
 
 ## 3. Bitácora de interfaz
 
@@ -87,11 +87,12 @@ El CSS solo no bastó: los problemas 3 y 4 obligaron a leer el código fuente de
 - JavaFX corre sobre XWayland.
 - Sin negritas con la fuente variable Noto Sans; en Linux se usa DejaVu Sans (`theme-linux.css`), que debe estar instalada.
 - En un gestor en mosaico la ventana puede quedar por debajo del tamaño mínimo.
+- La ventana se pone negra un instante al redimensionar. El usuario indica que en el Windows de la doctora no ocurre.
 - Avisos al arrancar: «Unsupported JavaFX configuration» (JavaFX en el classpath) y SLF4J sin proveedor.
 
 ### Windows
-La ejecución #1 (`dfd5a82`) pasó las pruebas, generó el app-image e instaló WiX 5.0.2 para construir el MSI, sin problemas que corregir. **Sin verificar:** instalar y usar la app.
-- La publicación del respaldo con enlace duro (posterior a `dfd5a82`) no se ha ejecutado en Windows.
+La ejecución #3 (`4879b5b`) pasó `check`; las ejecuciones generan el app-image y el MSI con WiX 5.0.2. **Sin verificar:** el uso de la app en Windows 11.
+- El MSI instala sin asistente ni aviso final. Queda para el hito del instalador.
 - El instalador no está firmado: se espera una advertencia de SmartScreen y pide permisos de administrador.
 - `workflow_dispatch` solo muestra el botón manual cuando el archivo está en la rama por defecto; el disparo real es el push.
 
@@ -99,7 +100,7 @@ La ejecución #1 (`dfd5a82`) pasó las pruebas, generó el app-image e instaló 
 
 **Verificados (en Linux):** el driver cifra la base, `-wal` y `-shm`; el esquema v2 se aplica sin cambios; la copia del archivo cifrado funciona sin la API de respaldo; CalendarFX funciona con JavaFX 27; el runtime reducido incluye lo necesario y da fechas en español.
 
-**Verificados en Windows (runner, `dfd5a82`):** P0-01 a P0-05 y el empaquetado. **Sin verificar:** instalación y uso en Windows 11 (tipografía, escala de pantalla, memoria, tamaños instalados y tiempo de apertura); el equipo y la resolución de la doctora; que el bloqueo de edición de CalendarFX resista la interacción con ratón real.
+**Verificados en Windows (runner, `4879b5b`):** `check` (incluye P0-01 a P0-05) y el empaquetado. **Sin verificar:** uso en Windows 11 (tipografía, escala de pantalla, memoria y tiempo de apertura); el equipo y la resolución de la doctora; que el bloqueo de edición resista la interacción con ratón real en Windows.
 
 ## Riesgos
 
@@ -196,7 +197,7 @@ Medición puntual en NixOS, AMD Ryzen 5 7235HS, datos ficticios, 3 ejecuciones e
 | Aperturas siguientes (mediana) | 227–230 ms |
 | Respaldo completo con verificación | 1,09–1,10 s |
 
-La interfaz debe abrir la base fuera del hilo de JavaFX. La app registra en su log cada apertura de una base existente (`Database open took N ms`). **Pendiente:** medirla en Windows 11 (P0-11).
+La interfaz debe abrir la base fuera del hilo de JavaFX. La app registra en su log cada apertura de una base existente (`Database open took N ms`). **Pendiente:** medirla en Windows 11 (P0-11). En la app, en NixOS, el usuario registró 534 ms.
 
 ### Hallazgo corregido: `REPLACE` eludía la inmutabilidad
 
