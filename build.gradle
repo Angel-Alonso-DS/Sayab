@@ -1,0 +1,38 @@
+plugins {
+    id 'java'
+}
+
+version = '0.0.1'
+
+dependencies {
+    implementation 'io.github.willena:sqlite-jdbc:3.53.4.0'
+
+    testImplementation platform('org.junit:junit-bom:5.14.5')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:all,-processing,-classfile' << '-Werror'
+}
+
+// The native library of the driver is extracted under build/ instead of /tmp.
+def sqliteTmp = layout.buildDirectory.dir('native/sqlite')
+
+// The schema has a single source of truth in db/.
+tasks.named('processResources', ProcessResources) {
+    from('db') {
+        include 'esquema_kanara_v2.sql'
+    }
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+    jvmArgs '--enable-native-access=ALL-UNNAMED', "-Dorg.sqlite.tmpdir=${sqliteTmp.get().asFile}"
+    doFirst { sqliteTmp.get().asFile.mkdirs() }
+}
