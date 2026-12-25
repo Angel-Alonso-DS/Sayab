@@ -11,7 +11,7 @@ Sayab es una aplicación de escritorio para el consultorio de **una sola médica
 - `docs/RECOMENDACION_STACK.md`: motivo del stack y criterios de la prueba de concepto. La prueba de concepto (P0) está en la rama `poc-javafx`, que es solo referencia.
 - El diseño, el alcance y las decisiones se aprueban en la conversación de orquestación (fuera de este repositorio). Aquí solo se implementa lo aprobado.
 - Referencias visuales locales (no se publican, ver `.gitignore`): `.local/referencias/diseno_oficial*.png`. Sus nombres y datos son de ejemplo; en Sayab el producto se llama «Sayab».
-- Hito en curso: `docs/hitos/P1-ESQUEMA-V3.md`.
+- Hito en curso: `docs/hitos/P2-CAPA-DATOS.md`.
 - Alcance (U-A aprobada): una usuaria, un equipo. Sin multiusuario, roles avanzados, servidor ni sincronización.
 
 ## Restricciones del usuario (obligatorias)
