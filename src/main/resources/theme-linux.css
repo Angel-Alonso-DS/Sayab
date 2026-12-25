@@ -1,2 +1,0 @@
-/* JavaFX cannot draw bold with the variable fonts that NixOS uses by default. */
-.root { -fx-font-family: "DejaVu Sans"; }
