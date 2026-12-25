@@ -31,7 +31,8 @@ public final class TestData {
     public static final String REASON_TEXT = "MOTIVO-CLINICO-DE-PRUEBA";
     public static final String DIAGNOSIS_TEXT = "DIAGNOSTICO-CLINICO-DE-PRUEBA";
 
-    private static final long DOCTOR_ID = 1;
+    public static final String DOCTOR_NAME = "Médica Prueba";
+    public static final String DOCTOR_LICENCE = "CEDULA-PRUEBA-000";
 
     private TestData() {
     }
@@ -70,7 +71,7 @@ public final class TestData {
         return rows;
     }
 
-    /** The obviously fictitious data set, for the reference schema v2. */
+    /** The obviously fictitious data set. */
     private static void insert(Connection connection, Path directory)
             throws SQLException, IOException {
         // Only a stand-in for a PDF: no test parses it.
@@ -81,14 +82,13 @@ public final class TestData {
         Files.write(file, document);
 
         connection.setAutoCommit(false);
-        update(connection,
-                "INSERT INTO usuarios (id, nombre_completo, usuario, password_hash)"
-                        + " VALUES (?, ?, ?, ?)",
-                DOCTOR_ID, "Médica Prueba", "prueba", "SIN-HASH-PRUEBA");
+        update(connection, "INSERT INTO usuario (id, nombre, cedula_profesional) VALUES (1, ?, ?)",
+                DOCTOR_NAME, DOCTOR_LICENCE);
         for (int i = 1; i <= 10; i++) {
             update(connection,
                     "INSERT INTO pacientes (id, nombre, apellido_paterno, sexo,"
-                            + " fecha_nacimiento, telefono) VALUES (?, ?, ?, ?, ?, ?)",
+                            + " fecha_nacimiento, grupo_sanguineo, telefono, estado)"
+                            + " VALUES (?, ?, ?, ?, ?, 'desconocido', ?, 'activo')",
                     i, "Paciente", "Prueba %02d".formatted(i), i % 2 == 0 ? "M" : "F",
                     LocalDate.of(1970 + i * 3, 1, i).toString(), "555-000-%04d".formatted(i));
         }
@@ -96,28 +96,29 @@ public final class TestData {
         for (int i = 0; i < 15; i++) {
             LocalTime start = LocalTime.of(9 + (i / 5) * 2, 0);
             update(connection,
-                    "INSERT INTO citas (paciente_id, medico_id, fecha, hora_inicio, hora_fin)"
-                            + " VALUES (?, ?, ?, ?, ?)",
-                    i % 10 + 1, DOCTOR_ID, monday.plusDays(i % 5).toString(), start.toString(),
-                    start.plusMinutes(30).toString());
+                    "INSERT INTO citas (paciente_id, inicio, duracion_min) VALUES (?, ?, 50)",
+                    i % 10 + 1, monday.plusDays(i % 5) + " " + start);
         }
-        // One closed and one open consultation, both for the first patient.
-        String closedOn = TODAY.minusDays(7) + " 10:00:00";
+        // One closed note and one draft, both for the first patient.
         update(connection,
-                "INSERT INTO consultas (id, paciente_id, medico_id, fecha, motivo, diagnostico,"
-                        + " estado, fecha_cierre, firmada_por)"
-                        + " VALUES (1, 1, ?, ?, ?, ?, 'cerrada', ?, ?)",
-                DOCTOR_ID, closedOn, REASON_TEXT, DIAGNOSIS_TEXT, closedOn, DOCTOR_ID);
+                "INSERT INTO notas (id, paciente_id, tipo, motivo, diagnostico)"
+                        + " VALUES (1, 1, 'primera', ?, ?)",
+                REASON_TEXT, DIAGNOSIS_TEXT);
         update(connection,
-                "INSERT INTO consultas (id, paciente_id, medico_id, fecha, motivo, diagnostico)"
-                        + " VALUES (2, 1, ?, ?, ?, ?)",
-                DOCTOR_ID, TODAY + " 09:00:00", REASON_TEXT, DIAGNOSIS_TEXT);
+                "UPDATE notas SET estado = 'cerrada', cerrada_en = ?, firmada_por = 1,"
+                        + " firmante_nombre = ?, firmante_cedula = ?, hash_contenido = 'hash'"
+                        + " WHERE id = 1",
+                TODAY.minusDays(7) + " 10:00:00", DOCTOR_NAME, DOCTOR_LICENCE);
+        update(connection,
+                "INSERT INTO notas (id, paciente_id, tipo, motivo, diagnostico)"
+                        + " VALUES (2, 1, 'subsecuente', ?, ?)",
+                REASON_TEXT, DIAGNOSIS_TEXT);
         update(connection,
                 "INSERT INTO documentos (paciente_id, nombre_archivo, ruta_archivo, tipo,"
-                        + " tamano_bytes, hash_integridad, mime_type, subido_por)"
-                        + " VALUES (1, ?, ?, 'otro', ?, ?, 'application/pdf', ?)",
+                        + " tamano_bytes, hash_integridad, mime_type)"
+                        + " VALUES (1, ?, ?, 'otro', ?, ?, 'application/pdf')",
                 file.getFileName().toString(), DOCUMENT_PATH, document.length,
-                sha256(document), DOCTOR_ID);
+                sha256(document));
         connection.commit();
         connection.setAutoCommit(true);
     }

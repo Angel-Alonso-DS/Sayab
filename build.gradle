@@ -24,7 +24,7 @@ def sqliteTmp = layout.buildDirectory.dir('native/sqlite')
 // The schema has a single source of truth in db/.
 tasks.named('processResources', ProcessResources) {
     from('db') {
-        include 'esquema_kanara_v2.sql'
+        include 'esquema_v3.sql'
     }
 }
 

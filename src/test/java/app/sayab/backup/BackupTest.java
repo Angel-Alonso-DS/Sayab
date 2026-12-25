@@ -39,8 +39,8 @@ class BackupTest {
 
     private static final List<String> QUERIES = List.of(
             "SELECT * FROM pacientes ORDER BY id", "SELECT * FROM citas ORDER BY id",
-            "SELECT * FROM consultas ORDER BY id", "SELECT * FROM documentos ORDER BY id",
-            "SELECT * FROM usuarios ORDER BY id");
+            "SELECT * FROM notas ORDER BY id", "SELECT * FROM documentos ORDER BY id",
+            "SELECT * FROM usuario ORDER BY id");
 
     @TempDir
     Path directory;

@@ -59,7 +59,7 @@ class LoggingTest {
         }
 
         String appLog = Files.readString(directory.resolve("logs").resolve(AppLog.FILE_NAME));
-        assertEquals(5, failures);
+        assertEquals(7, failures);
         // Controls: the captures did receive the application's records.
         assertTrue(appLog.contains("Backup restored"));
         assertTrue(appLog.contains("Operation failed"));
@@ -86,11 +86,17 @@ class LoggingTest {
         try (Database database = TestData.seeded(data);
                 Statement statement = database.connection().createStatement()) {
             fails(() -> statement.executeUpdate(
-                    "UPDATE consultas SET diagnostico = 'TEXTO-NUEVO-CLINICO' WHERE id = 1"));
+                    "UPDATE notas SET diagnostico = 'TEXTO-NUEVO-CLINICO' WHERE id = 1"));
+            // A trigger, a CHECK and a foreign key, each with sensitive values in the row.
             fails(() -> statement.executeUpdate(
-                    "INSERT INTO pacientes (id, nombre, apellido_paterno, sexo,"
-                            + " fecha_nacimiento) VALUES (1, 'Paciente', 'Prueba 01', 'F',"
-                            + " '1973-01-01')"));
+                    "INSERT INTO pacientes (id, nombre, apellido_paterno, telefono)"
+                            + " VALUES (1, 'Paciente', 'Prueba 01', '555-000-0001')"));
+            fails(() -> statement.executeUpdate(
+                    "INSERT INTO pacientes (nombre, telefono, estado)"
+                            + " VALUES ('Prueba 01', '555-000-0001', 'activo')"));
+            fails(() -> statement.executeUpdate(
+                    "INSERT INTO notas (paciente_id, tipo, diagnostico)"
+                            + " VALUES (999, 'subsecuente', 'TEXTO-NUEVO-CLINICO')"));
         }
         fails(() -> Database.open(databaseFile, wrong));
         BackupService.create(data, backup, TestData.password());
