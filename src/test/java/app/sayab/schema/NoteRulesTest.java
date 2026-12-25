@@ -225,6 +225,56 @@ class NoteRulesTest extends SchemaTestBase {
     }
 
     @Test
+    void p103AppointmentWithANoteInForceIsNotCancelledNorMissed() throws Exception {
+        // Note 1, a draft, is linked to appointment 1; then it is closed.
+        for (boolean closed : new boolean[] {false, true}) {
+            if (closed) {
+                close(1);
+            }
+            for (String state : List.of("cancelada", "no_se_presento")) {
+                rejects("UPDATE citas SET estado = '" + state + "' WHERE id = 1",
+                        "nota vigente");
+            }
+        }
+        assertEquals(1, run("UPDATE citas SET estado = 'realizada' WHERE id = 1"));
+    }
+
+    @Test
+    void p103DiscardedAndAnnulledNotesDoNotHoldTheAppointment() throws Exception {
+        run("UPDATE notas SET estado = 'descartada', descartada_en = datetime('now')");
+        assertEquals(1, run("UPDATE citas SET estado = 'cancelada' WHERE id = 1"));
+
+        run("INSERT INTO citas (id, paciente_id, inicio, duracion_min)"
+                + " VALUES (2, 1, '2026-03-12 10:00', 50)");
+        run("INSERT INTO notas (id, paciente_id, tipo, cita_id, motivo)"
+                + " VALUES (2, 1, 'subsecuente', 2, 'x')");
+        close(2);
+        run("UPDATE notas SET " + ANNUL + " WHERE id = 2");
+        assertEquals(1, run("UPDATE citas SET estado = 'no_se_presento' WHERE id = 2"));
+    }
+
+    @Test
+    void p104ClosingAnnullingAndDiscardingDatesAreDatetimes() throws Exception {
+        for (String wrong : List.of("ayer", "2026-03-11", "2026-03-11 10:00",
+                "2026-03-11T10:00:00", "2026-02-30 10:00:00", "2026-03-11 24:00:00")) {
+            String value = "'" + wrong + "'";
+            rejects("UPDATE notas SET " + CLOSE.replace("'2026-03-11 10:00:00'", value)
+                    + " WHERE id = 1", "CHECK");
+            rejects("UPDATE notas SET estado = 'descartada', descartada_en = " + value, "CHECK");
+        }
+        close(1);
+        run("INSERT INTO notas_aclaratorias (id, nota_id, contenido) VALUES (1, 1, 'x')");
+        for (String value : List.of("'ayer'", "'2026-03-11'")) {
+            rejects("UPDATE notas_aclaratorias SET "
+                    + CLOSE.replace("'2026-03-11 10:00:00'", value), "CHECK");
+            rejects("UPDATE notas_aclaratorias SET estado = 'descartada', descartada_en = "
+                    + value, "CHECK");
+            rejects("UPDATE notas SET anulada_en = " + value + ", motivo_anulacion = 'x'"
+                    + " WHERE id = 1", "CHECK");
+        }
+    }
+
+    @Test
     void p106VitalSignsFollowTheirNote() throws Exception {
         run("UPDATE signos_vitales SET peso_kg = 71 WHERE nota_id = 1");
         rejects("DELETE FROM signos_vitales", "no se borran");

@@ -11,7 +11,8 @@
 --
 -- Error messages are fixed texts: they never carry values (RNF-03).
 -- CHECK passes when its expression is NULL, hence the coalesce() and IS in the constraints.
--- Record timestamps are UTC (datetime('now')); appointments use local time.
+-- Record timestamps are UTC, 'YYYY-MM-DD HH:MM:SS' as given by datetime('now'); those of
+-- closing, discarding, annulling and withdrawing are checked. Appointments use local time.
 
 -- ---------------------------------------------------------------------------------------------
 -- User and settings
@@ -125,6 +126,7 @@ CREATE TABLE antecedentes (
         WHEN 'heredofamiliar' THEN coalesce(trim(parentesco), '') <> ''
         ELSE parentesco IS NULL
     END),
+    CHECK (retirado_en IS datetime(retirado_en, '+0 seconds')),
     CHECK ((retirado_en IS NULL) = (motivo_retiro IS NULL)),
     CHECK (motivo_retiro IS NULL OR trim(motivo_retiro) <> '')
 );
@@ -153,6 +155,12 @@ CREATE TRIGGER trg_antecedentes_no_replace BEFORE INSERT ON antecedentes
 WHEN EXISTS (SELECT 1 FROM antecedentes WHERE id = new.id OR reemplaza_id = new.reemplaza_id)
 BEGIN SELECT RAISE(ABORT, 'El antecedente ya existe'); END;
 
+-- RQ-19: in force means neither withdrawn nor replaced by another row.
+CREATE VIEW antecedentes_vigentes AS
+SELECT * FROM antecedentes AS t
+WHERE t.retirado_en IS NULL
+    AND NOT EXISTS (SELECT 1 FROM antecedentes AS r WHERE r.reemplaza_id = t.id);
+
 -- RQ-16, RQ-19.
 CREATE TABLE alergias (
     id             INTEGER PRIMARY KEY,
@@ -164,6 +172,7 @@ CREATE TABLE alergias (
     creado_en      TEXT NOT NULL DEFAULT (datetime('now')),
     retirado_en    TEXT,
     motivo_retiro  TEXT,
+    CHECK (retirado_en IS datetime(retirado_en, '+0 seconds')),
     CHECK ((retirado_en IS NULL) = (motivo_retiro IS NULL)),
     CHECK (motivo_retiro IS NULL OR trim(motivo_retiro) <> '')
 );
@@ -190,6 +199,12 @@ CREATE TRIGGER trg_alergias_no_replace BEFORE INSERT ON alergias
 WHEN EXISTS (SELECT 1 FROM alergias WHERE id = new.id OR reemplaza_id = new.reemplaza_id)
 BEGIN SELECT RAISE(ABORT, 'La alergia ya existe'); END;
 
+-- RQ-19: in force means neither withdrawn nor replaced by another row.
+CREATE VIEW alergias_vigentes AS
+SELECT * FROM alergias AS t
+WHERE t.retirado_en IS NULL
+    AND NOT EXISTS (SELECT 1 FROM alergias AS r WHERE r.reemplaza_id = t.id);
+
 -- RQ-18, RQ-19: every study is kept.
 CREATE TABLE tamizajes (
     id             INTEGER PRIMARY KEY,
@@ -201,6 +216,7 @@ CREATE TABLE tamizajes (
     creado_en      TEXT NOT NULL DEFAULT (datetime('now')),
     retirado_en    TEXT,
     motivo_retiro  TEXT,
+    CHECK (retirado_en IS datetime(retirado_en, '+0 seconds')),
     CHECK ((retirado_en IS NULL) = (motivo_retiro IS NULL)),
     CHECK (motivo_retiro IS NULL OR trim(motivo_retiro) <> '')
 );
@@ -225,6 +241,12 @@ BEGIN SELECT RAISE(ABORT, 'Un tamizaje no se puede borrar'); END;
 CREATE TRIGGER trg_tamizajes_no_replace BEFORE INSERT ON tamizajes
 WHEN EXISTS (SELECT 1 FROM tamizajes WHERE id = new.id OR reemplaza_id = new.reemplaza_id)
 BEGIN SELECT RAISE(ABORT, 'El tamizaje ya existe'); END;
+
+-- RQ-19: in force means neither withdrawn nor replaced by another row.
+CREATE VIEW tamizajes_vigentes AS
+SELECT * FROM tamizajes AS t
+WHERE t.retirado_en IS NULL
+    AND NOT EXISTS (SELECT 1 FROM tamizajes AS r WHERE r.reemplaza_id = t.id);
 
 -- RQ-17, RQ-19: snapshots. The one in force is the latest; no field is mandatory.
 CREATE TABLE gineco_obstetricos (
@@ -368,6 +390,9 @@ CREATE TABLE notas (
     descartada_en             TEXT,
     anulada_en                TEXT,
     motivo_anulacion          TEXT,
+    CHECK (cerrada_en IS datetime(cerrada_en, '+0 seconds')),
+    CHECK (descartada_en IS datetime(descartada_en, '+0 seconds')),
+    CHECK (anulada_en IS datetime(anulada_en, '+0 seconds')),
     -- RQ-43: only the first note has these sections.
     CHECK (tipo = 'primera'
         OR (padecimiento_actual IS NULL AND interrogatorio_aparatos IS NULL)),
@@ -475,6 +500,12 @@ END;
 CREATE TRIGGER trg_notas_delete BEFORE DELETE ON notas
 BEGIN SELECT RAISE(ABORT, 'Una nota no se puede borrar'); END;
 
+-- RQ-23, RQ-24: an appointment with a note in force was attended.
+CREATE TRIGGER trg_citas_con_nota BEFORE UPDATE OF estado ON citas
+WHEN new.estado IN ('cancelada', 'no_se_presento') AND EXISTS (SELECT 1 FROM notas
+    WHERE cita_id = old.id AND estado <> 'descartada' AND anulada_en IS NULL)
+BEGIN SELECT RAISE(ABORT, 'La cita tiene una nota vigente'); END;
+
 CREATE TRIGGER trg_notas_no_replace BEFORE INSERT ON notas
 WHEN EXISTS (SELECT 1 FROM notas WHERE id = new.id)
     OR (new.tipo = 'primera' AND EXISTS (SELECT 1 FROM notas WHERE paciente_id = new.paciente_id
@@ -532,6 +563,8 @@ CREATE TABLE notas_aclaratorias (
     firmante_cedula  TEXT,
     hash_contenido   TEXT,
     descartada_en    TEXT,
+    CHECK (cerrada_en IS datetime(cerrada_en, '+0 seconds')),
+    CHECK (descartada_en IS datetime(descartada_en, '+0 seconds')),
     CHECK (CASE estado
         WHEN 'cerrada' THEN coalesce(trim(cerrada_en), '') <> '' AND firmada_por IS NOT NULL
             AND firmante_nombre IS NOT NULL AND firmante_cedula IS NOT NULL
@@ -598,6 +631,7 @@ CREATE TABLE documentos (
     retirado_en      TEXT,
     motivo_retiro    TEXT,
     CHECK (nota_id IS NULL OR aclaratoria_id IS NULL),
+    CHECK (retirado_en IS datetime(retirado_en, '+0 seconds')),
     CHECK ((retirado_en IS NULL) = (motivo_retiro IS NULL)),
     CHECK (motivo_retiro IS NULL OR trim(motivo_retiro) <> '')
 );

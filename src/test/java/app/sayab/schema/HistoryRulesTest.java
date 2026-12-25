@@ -47,6 +47,53 @@ class HistoryRulesTest extends SchemaTestBase {
         rejects(replacing + "(1, " + values + ", 2)", "no permitid");
     }
 
+    /** A withdrawal date is a datetime; only rows neither withdrawn nor replaced are in force. */
+    private void inForceAndDates(String table, String columns, String values)
+            throws SQLException {
+        String insert = "INSERT INTO " + table + " (id, paciente_id, " + columns
+                + ", reemplaza_id) VALUES ";
+        run(insert + "(1, 1, " + values + ", NULL)");
+        run(insert + "(2, 1, " + values + ", NULL)");
+        run(insert + "(3, 1, " + values + ", 1)");
+        String inForce = "SELECT id FROM " + table + "_vigentes ORDER BY id";
+        assertEquals(List.of("2|", "3|"), rows(inForce));
+        for (String wrong : List.of("ayer", "2026-03-11", "2026-02-30 10:00:00")) {
+            rejects("UPDATE " + table + " SET retirado_en = '" + wrong
+                    + "', motivo_retiro = 'x' WHERE id = 2", "CHECK");
+        }
+        run("UPDATE " + table + " SET " + WITHDRAW + " WHERE id = 2");
+        assertEquals(List.of("3|"), rows(inForce));
+        // Withdrawing a replacement does not bring back what it replaced.
+        run("UPDATE " + table + " SET " + WITHDRAW + " WHERE id = 3");
+        assertEquals(List.of(), rows(inForce));
+    }
+
+    @Test
+    void p108HistoryInForce() throws Exception {
+        inForceAndDates("antecedentes", "categoria, tipo, descripcion",
+                "'patologico', 'cronica', 'x'");
+    }
+
+    @Test
+    void p108AllergiesInForce() throws Exception {
+        inForceAndDates("alergias", "sustancia", "'x'");
+    }
+
+    @Test
+    void p108ScreeningsInForce() throws Exception {
+        inForceAndDates("tamizajes", "tipo, fecha, resultado", "'pap', '2026-01-10', 'x'");
+    }
+
+    @Test
+    void p108DocumentWithdrawalDateIsADatetime() throws Exception {
+        run("INSERT INTO documentos (paciente_id, nombre_archivo, ruta_archivo)"
+                + " VALUES (1, 'a.pdf', 'documents/a.pdf')");
+        for (String wrong : List.of("ayer", "2026-03-11")) {
+            rejects("UPDATE documentos SET retirado_en = '" + wrong + "', motivo_retiro = 'x'",
+                    "CHECK");
+        }
+    }
+
     @Test
     void p108History() throws Exception {
         appendOnly("antecedentes", "categoria, tipo, descripcion",

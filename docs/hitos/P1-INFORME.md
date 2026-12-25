@@ -4,7 +4,7 @@
 
 ## 1. Criterios
 
-Evidencia: `nix develop -c ./gradlew clean check` → `BUILD SUCCESSFUL`, 58 pruebas, 0 fallos, 0 omitidas (NixOS).
+Evidencia: `nix develop -c ./gradlew clean check` → `BUILD SUCCESSFUL`, 65 pruebas, 0 fallos, 0 omitidas (NixOS).
 
 | ID | Estado | Evidencia |
 |---|---|---|
@@ -44,11 +44,11 @@ Evidencia: `nix develop -c ./gradlew clean check` → `BUILD SUCCESSFUL`, 58 pru
 | RQ-15, 15b, 16 | `antecedentes` (categoría y tipo), `alergias`; grupo sanguíneo solo en `pacientes` | `p108History*`, `p108Allergies` |
 | RQ-17 | `gineco_obstetricos`, `trg_gineco_*` | `p108GynaecologicalSnapshotsNeverChange` |
 | RQ-18 | `tamizajes` | `p108Screenings` |
-| RQ-19 | Retiro único y `reemplaza_id` | `HistoryRulesTest` |
+| RQ-19 | Retiro único, `reemplaza_id` y vistas `*_vigentes` | `HistoryRulesTest` |
 | RQ-20 | `citas.duracion_min`, `configuracion`, `trg_citas_insert` | `p103DurationIsTheConfiguredOne`, `p103StartMustBeAValidLocalTime` |
 | RQ-21 | `idx_citas_inicio`; las vistas son de la aplicación | — |
 | RQ-22 | `citas_reprogramaciones`, `trg_citas_reprogramacion` | `p103ReschedulingChecksTheIntervalAndKeepsHistory` |
-| RQ-23 | `citas.estado`, `trg_citas_update` | `p103OnlyAPendingAppointmentChanges` |
+| RQ-23 | `citas.estado`, `trg_citas_update`, `trg_citas_con_nota` | `p103OnlyAPendingAppointmentChanges`, `p103AppointmentWithANote…`, `p103DiscardedAndAnnulledNotes…` |
 | RQ-24 | `notas.cita_id`, `trg_notas_cita_*` (mismo paciente; cita pendiente o realizada), `idx_notas_cita`; marcar «Realizada» es de la aplicación | `p105AppointmentOfTheNoteBelongsToThePatient`, `p105NotesAreLinkedOnlyToPendingOrDoneAppointments` |
 | RQ-25 | `trg_citas_traslape_*` | `p103WholeIntervalsNeverOverlap`, `p103CancelledAppointmentsDoNotBlock` |
 | RQ-28 (Propuesto) | `documentos`: solo retiro con motivo, también si la nota está cerrada (D-026) | `p108DocumentsAre…`, `p108ADocumentOfAClosedNoteCanBeWithdrawnWithAReason` |
@@ -64,7 +64,8 @@ Evidencia: `nix develop -c ./gradlew clean check` → `BUILD SUCCESSFUL`, 58 pru
 - **Una nota vigente por cita** (índice parcial), además de una `primera` vigente por paciente.
 - **Contenido para cerrar (D-026):** cuenta cualquier apartado de texto no vacío o al menos un valor en `signos_vitales`, que RQ-09 lista como apartado. «En blanco» incluye espacios, tabuladores, saltos de línea y espacio de no separación. Un documento adjunto no cuenta.
 - **Antecedentes:** `categoria` + `tipo`, porque «otro» existe en dos categorías.
-- **Fechas:** registros en UTC (`datetime('now')`); citas en hora local `YYYY-MM-DD HH:MM`; `fin` es columna generada.
+- **Fechas:** registros en UTC (`datetime('now')`); citas en hora local `YYYY-MM-DD HH:MM`; `fin` es columna generada. `cerrada_en`, `anulada_en`, `descartada_en` y `retirado_en` exigen `YYYY-MM-DD HH:MM:SS`; `creado_en` no se valida.
+- **Vigente:** un antecedente, alergia o tamizaje no retirado y al que ninguna otra fila reemplaza (vistas `*_vigentes`). Retirar el reemplazo no devuelve la vigencia a la fila anterior.
 - **Anulación:** columnas en `notas`; las pruebas recorren todas las columnas para que ninguna nueva quede fuera del trigger.
 
 ## 4. Riesgos y límites
@@ -78,10 +79,14 @@ Evidencia: `nix develop -c ./gradlew clean check` → `BUILD SUCCESSFUL`, 58 pru
 
 **D-026 (aplicada):** no se cierra una nota vacía ni una aclaratoria sin contenido; un documento de una nota cerrada se puede retirar con motivo (el esquema no cambió); una nota solo se liga a una cita pendiente o realizada del mismo paciente; RQ-02 dice «ninguna nota».
 
-**Para revisar:**
-1. La regla de la cita se aplica **al ligar**. Una cita pendiente con una nota ya ligada se puede marcar después como cancelada o «no se presentó».
-2. `parentesco` es obligatorio en los heredofamiliares; la especificación dice «forma por confirmar».
+**Correcciones de la auditoría:** H1, una cita con una nota vigente (ni descartada ni anulada) no puede pasar a cancelada ni a «no se presentó» (`trg_citas_con_nota`); H2, vistas `*_vigentes`; H3, formato de las fechas de cierre, anulación, descarte y retiro.
+
+**Para revisar:** `parentesco` es obligatorio en los heredofamiliares; la especificación dice «forma por confirmar».
 
 ## 6. Para P2
 
 Hash canónico del contenido · registro en la bitácora desde la aplicación · paso de la cita a «Realizada» · preguntar por las citas pendientes al archivar · fecha del acto frente a fecha de captura (RQ-39, propuesto).
+
+### Pendiente para C4/P2 (auditoría, H4)
+
+`registro_actividad.usuario_id` es `NOT NULL DEFAULT 1` y apunta a `usuario`. Antes de crear el perfil de la médica (primer arranque, RQ-41) esa fila no existe, así que registrar un `acceso` o un `acceso_fallido` en ese momento fallaría por la clave foránea. Se resuelve con el diseño de acceso y claves (C4) o en P2. Opciones: crear el perfil antes de cualquier registro, o permitir `usuario_id` nulo solo en los eventos de acceso. El esquema no se cambió.
