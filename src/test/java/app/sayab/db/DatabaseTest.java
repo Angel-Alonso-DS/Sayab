@@ -15,6 +15,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.mc.SQLiteMCChacha20Config;
@@ -81,97 +82,60 @@ class DatabaseTest {
     }
 
     @Test
-    void p002SchemaIsAppliedUnchangedWithForeignKeysActive() throws Exception {
+    void p101NewDatabaseHasVersion3AllTablesAndForeignKeys() throws Exception {
         try (InputStream resource = Database.class.getResourceAsStream(Database.SCHEMA_RESOURCE)) {
-            assertArrayEquals(Files.readAllBytes(Path.of("db/esquema_kanara_v2.sql")),
+            assertArrayEquals(Files.readAllBytes(Path.of("db/esquema_v3.sql")),
                     resource.readAllBytes());
         }
         TestData.seeded(directory).close();
         try (Database database = Database.open(
                 directory.resolve(Database.FILE_NAME), TestData.password())) {
             Connection connection = database.connection();
-            assertEquals(List.of(
-                    "index|idx_actividad_fecha|", "index|idx_actividad_usuario|",
-                    "index|idx_alergias_paciente|", "index|idx_antecedentes_paciente|",
-                    "index|idx_citas_fecha|", "index|idx_citas_no_traslape|",
-                    "index|idx_citas_paciente|", "index|idx_consultas_fecha|",
-                    "index|idx_consultas_paciente|", "index|idx_documentos_paciente|",
-                    "index|idx_pacientes_fecha_registro|", "index|idx_pacientes_nombre|",
-                    "index|idx_pacientes_sexo|", "table|alergias|", "table|antecedentes|",
-                    "table|backups|", "table|citas|", "table|consultas|", "table|documentos|",
-                    "table|ficha_clinica|", "table|notas_correccion|", "table|pacientes|",
-                    "table|registro_actividad|", "table|sesiones|", "table|signos_vitales|",
-                    "table|usuarios|", "trigger|trg_consultas_bloquear_delete_cerrada|",
-                    "trigger|trg_consultas_bloquear_update_cerrada|",
-                    "view|vista_pacientes_resumen|"),
-                    TestData.rows(connection, "SELECT type, name FROM sqlite_schema"
-                            + " WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"));
+            assertEquals(List.of("3|"), TestData.rows(connection, "PRAGMA user_version"));
+            assertEquals(List.of("alergias|", "antecedentes|", "backups|", "citas|",
+                    "citas_reprogramaciones|", "configuracion|", "documentos|",
+                    "gineco_obstetricos|", "notas|", "notas_aclaratorias|", "pacientes|",
+                    "registro_actividad|", "signos_vitales|", "tamizajes|", "usuario|"),
+                    TestData.rows(connection, "SELECT name FROM sqlite_schema"
+                            + " WHERE type = 'table' ORDER BY name"));
             assertEquals(List.of("1|"), TestData.rows(connection, "PRAGMA foreign_keys"));
+            assertEquals(List.of("1|"), TestData.rows(connection, "PRAGMA recursive_triggers"));
             assertEquals(List.of(), TestData.rows(connection, "PRAGMA foreign_key_check"));
             try (Statement statement = connection.createStatement()) {
                 assertThrows(SQLException.class, () -> statement.execute(
-                        "INSERT INTO citas (paciente_id, medico_id, fecha, hora_inicio)"
-                                + " VALUES (999, 1, '2026-12-23', '18:00')"));
+                        "INSERT INTO alergias (paciente_id, sustancia) VALUES (999, 'x')"));
             }
         }
     }
 
     @Test
-    void p003ClosedConsultationRejectsUpdateAndDelete() throws Exception {
-        try (Database database = TestData.seeded(directory);
-                Statement statement = database.connection().createStatement()) {
-            String select = "SELECT * FROM consultas WHERE id = 1";
-            List<String> before = TestData.rows(database.connection(), select);
-
-            assertThrows(SQLException.class, () -> statement.executeUpdate(
-                    "UPDATE consultas SET diagnostico = 'x' WHERE id = 1"));
-            assertThrows(SQLException.class, () -> statement.executeUpdate(
-                    "UPDATE consultas SET estado = 'abierta', fecha_cierre = NULL,"
-                            + " firmada_por = NULL WHERE id = 1"));
-            assertThrows(SQLException.class,
-                    () -> statement.executeUpdate("DELETE FROM consultas WHERE id = 1"));
-            assertEquals(before, TestData.rows(database.connection(), select));
-        }
-    }
-
-    @Test
-    void p003ClosedConsultationRejectsReplaceAndUpsert() throws Exception {
-        TestData.seeded(directory).close();
-        // A reopened connection, to check that the pragma is set on every connection.
-        try (Database database = Database.open(
-                        directory.resolve(Database.FILE_NAME), TestData.password());
-                Statement statement = database.connection().createStatement()) {
-            assertEquals(List.of("1|"),
-                    TestData.rows(database.connection(), "PRAGMA recursive_triggers"));
-            String select = "SELECT * FROM consultas ORDER BY id";
-            List<String> before = TestData.rows(database.connection(), select);
-            String values = " (id, paciente_id, medico_id, diagnostico) VALUES (1, 1, 1, 'x')";
-
-            for (String sql : List.of(
-                    "INSERT OR REPLACE INTO consultas" + values,
-                    "REPLACE INTO consultas" + values,
-                    "INSERT INTO consultas" + values
-                            + " ON CONFLICT(id) DO UPDATE SET diagnostico = 'x'",
-                    "UPDATE OR REPLACE consultas SET id = 1 WHERE id = 2")) {
-                SQLException error =
-                        assertThrows(SQLException.class, () -> statement.executeUpdate(sql), sql);
-                assertTrue(error.getMessage().contains("consulta cerrada"), sql);
-                assertEquals(before, TestData.rows(database.connection(), select), sql);
+    void p101OtherSchemaVersionsAreRejectedWithoutExposingData() throws Exception {
+        Path file = directory.resolve(Database.FILE_NAME);
+        for (int version : new int[] {0, 2, 4}) {
+            Files.deleteIfExists(file);
+            try (Database database = TestData.seeded(directory);
+                    Statement statement = database.connection().createStatement()) {
+                statement.execute("PRAGMA user_version = " + version);
             }
+            Database.SchemaVersionException error = assertThrows(
+                    Database.SchemaVersionException.class,
+                    () -> Database.open(file, TestData.password()));
+            assertEquals("Unsupported database version " + version + ", expected 3",
+                    error.getMessage());
+            // SQLite removes the log only when the last connection closes.
+            assertFalse(Files.exists(directory.resolve(Database.FILE_NAME + "-wal")));
         }
     }
 
-    /** Control for the previous test: without the pragma the closed row is overwritten. */
+    /** A trigger message is a fixed text, so it cannot carry clinical data (RNF-03). */
     @Test
-    void p003ReplaceOverwritesClosedConsultationWithoutRecursiveTriggers() throws Exception {
-        try (Database database = TestData.seeded(directory);
-                Statement statement = database.connection().createStatement()) {
-            statement.execute("PRAGMA recursive_triggers = OFF");
-            statement.executeUpdate("REPLACE INTO consultas (id, paciente_id, medico_id)"
-                    + " VALUES (1, 1, 1)");
-            assertEquals(List.of("abierta|"), TestData.rows(database.connection(),
-                    "SELECT estado FROM consultas WHERE id = 1"));
-        }
+    void p110TriggerMessagesAreFixedTexts() throws Exception {
+        String schema = Files.readString(Path.of("db/esquema_v3.sql"));
+        long raises = Pattern.compile("RAISE\\(").matcher(schema).results().count();
+        long literals = Pattern.compile("RAISE\\(ABORT, '[^'|]*'\\)").matcher(schema)
+                .results().count();
+        assertTrue(raises > 0);
+        assertEquals(raises, literals);
     }
 
     @Test
@@ -186,15 +150,5 @@ class DatabaseTest {
                 .withKey(key).build().createConnection(url).close());
         SQLiteMCChacha20Config.getDefault().setKdfIter(600_000)
                 .withKey(key).build().createConnection(url).close();
-    }
-
-    @Test
-    void p003OpenConsultationAcceptsUpdateAndDelete() throws Exception {
-        try (Database database = TestData.seeded(directory);
-                Statement statement = database.connection().createStatement()) {
-            assertEquals(1, statement.executeUpdate(
-                    "UPDATE consultas SET diagnostico = 'x' WHERE id = 2"));
-            assertEquals(1, statement.executeUpdate("DELETE FROM consultas WHERE id = 2"));
-        }
     }
 }

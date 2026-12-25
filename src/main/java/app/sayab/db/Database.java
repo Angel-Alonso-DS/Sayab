@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.logging.Level;
@@ -18,7 +19,9 @@ import org.sqlite.mc.SQLiteMCChacha20Config;
 public final class Database implements AutoCloseable {
 
     public static final String FILE_NAME = "sayab.db";
-    public static final String SCHEMA_RESOURCE = "/esquema_kanara_v2.sql";
+    public static final String SCHEMA_RESOURCE = "/esquema_v3.sql";
+    /** The {@code PRAGMA user_version} that the schema sets. */
+    public static final int SCHEMA_VERSION = 3;
 
     /** PBKDF2 iterations of the database key, the same as those of the backup key. */
     static final int KDF_ITERATIONS = 600_000;
@@ -34,13 +37,23 @@ public final class Database implements AutoCloseable {
         DRIVER_LOG.setLevel(Level.OFF);
     }
 
+    /** The password is right, but the database has another schema version. */
+    public static final class SchemaVersionException extends SQLException {
+
+        private static final long serialVersionUID = 1L;
+
+        SchemaVersionException(int found) {
+            super("Unsupported database version " + found + ", expected " + SCHEMA_VERSION);
+        }
+    }
+
     private final Connection connection;
 
     private Database(Connection connection) {
         this.connection = connection;
     }
 
-    /** Creates a new encrypted database in WAL mode and applies the schema unchanged. */
+    /** Creates a new encrypted database in WAL mode with schema version 3. */
     public static Database create(Path file, char[] password) throws SQLException, IOException {
         requirePassword(password);
         if (Files.exists(file)) {
@@ -63,13 +76,19 @@ public final class Database implements AutoCloseable {
         return new Database(connection);
     }
 
-    /** Opens an existing database. Fails if the password is wrong. */
+    /** Opens an existing database. Fails if the password or the schema version is wrong. */
     public static Database open(Path file, char[] password) throws SQLException, IOException {
         requirePassword(password);
         if (!Files.isRegularFile(file)) {
             throw new NoSuchFileException(file.toString());
         }
         Connection connection = connect(file, password);
+        try {
+            requireSchemaVersion(connection);
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
+        }
         LOG.info("Database opened");
         return new Database(connection);
     }
@@ -81,6 +100,18 @@ public final class Database implements AutoCloseable {
     @Override
     public void close() throws SQLException {
         connection.close();
+    }
+
+    // There is no migration from earlier versions: no real data exists in them.
+    private static void requireSchemaVersion(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("PRAGMA user_version")) {
+            result.next();
+            int version = result.getInt(1);
+            if (version != SCHEMA_VERSION) {
+                throw new SchemaVersionException(version);
+            }
+        }
     }
 
     private static void requirePassword(char[] password) {
@@ -100,7 +131,7 @@ public final class Database implements AutoCloseable {
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA foreign_keys = ON");
             // Without it, REPLACE deletes rows without firing the delete triggers that keep
-            // closed consultations immutable.
+            // closed notes immutable. The schema does not depend on it.
             statement.execute("PRAGMA recursive_triggers = ON");
         } catch (SQLException e) {
             connection.close();

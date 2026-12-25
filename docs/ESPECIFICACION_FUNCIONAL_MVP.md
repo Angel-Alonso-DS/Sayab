@@ -1,7 +1,8 @@
 # Sayab — Especificación funcional del MVP
 
-**Versión:** 0.4
+**Versión:** 0.5
 **Fecha:** 24 de diciembre de 2026
+**Cambios respecto a v0.4 (D-025):** §5.1: un paciente con datos incompletos también se puede archivar. §5.3: un borrador de nota o de aclaratoria no se borra, puede pasar a Descartada; no se admiten aclaratorias sobre notas anuladas o descartadas. F-07: la cita pasa a Realizada al iniciar la primera nota. RQ-02: no se cierra ninguna nota con los datos incompletos (D-026).  
 **Cambios respecto a v0.3:** U-A aprobada (D-023): el alcance de §2 deja de estar condicionado. U-B aprobada en parte (D-024): RQ-01 a RQ-25, RQ-15b y RQ-43 quedan **Aprobados** en su redacción. La v0.3 se conserva en `historico/`.
 **Cambios de v0.3 respecto a v0.2:** integra el Formulario 2 (`RESPUESTAS_VALIDACION_FASE_B.md` §5, claves F2-Pn) y la decisión D-021 (R2-01, R2-02). Cambian RQ-01, 02, 04, 07 a 10, 13, 15, 16, 20, 25 a 27, 35 y 39; se añade RQ-43; se actualizan §5, §6, §7, §8 y §10. La v0.2 se conserva en `historico/`.
 **Estado:** RQ-01 a RQ-25, RQ-15b y RQ-43 están **Aprobados** (U-B parcial, D-024); dentro de ellos, lo marcado «Propuesto (Claude)» es una propuesta aceptada como provisional y se puede revisar. El resto sigue **Propuesto, con redacción por confirmar** (U-B).
@@ -29,7 +30,7 @@ Sayab es una aplicación de escritorio para el consultorio de una médica que tr
 | ID | Requisito | Origen | Criterio de aceptación |
 |---|---|---|---|
 | RQ-01 | Sayab debe permitir dar de alta un paciente con nombre(s) y apellidos en campos separados (al menos un apellido), sexo, fecha de nacimiento, tipo de sangre y teléfono como datos obligatorios, y CURP, correo y dirección como opcionales. El tipo de sangre admite el valor «Desconocido», que se puede completar después. | D-Q3b (cinco opciones marcadas); F2-P7; DA; v1.7 RF-01 [AUDB-01, AUDB-02] | No se puede completar un alta sin los datos obligatorios; «Desconocido» cuenta como dato capturado; se admite un paciente con un solo apellido; los opcionales pueden quedar vacíos. |
-| RQ-02 | Sayab debe permitir crear un paciente con solo nombre y teléfono al agendar una cita, marcado como «datos incompletos» hasta completar su alta. | D-Q3a; N-05 | El alta se completa al iniciar la primera consulta (F-07); como salvaguarda, no se puede cerrar la primera nota sin completarla (Propuesto (Claude)) [AUDB-22; R2-03]. |
+| RQ-02 | Sayab debe permitir crear un paciente con solo nombre y teléfono al agendar una cita, marcado como «datos incompletos» hasta completar su alta. | D-Q3a; N-05 | El alta se completa al iniciar la primera consulta (F-07); como salvaguarda, no se puede cerrar ninguna nota sin completarla (Propuesto (Claude)) [AUDB-22; R2-03]. |
 | RQ-03 | Sayab debe permitir actualizar los datos personales de un paciente y registrar el cambio en la bitácora. | DIS-14; v1.7 RF-01 | Cada cambio guarda quién, cuándo y qué campo cambió. |
 | RQ-04 | Sayab debe permitir buscar pacientes por nombre (y, como Propuesto (Claude), por teléfono) y listarlos como activos o archivados, con paginación. | D-Q4b; DO-Pacientes; DO-Agenda (búsqueda por teléfono) [AUDB-21] | La búsqueda encuentra pacientes por coincidencia parcial de nombre o apellido. |
 | RQ-05 | Sayab debe permitir archivar un paciente sin eliminar ni alterar su información, y desarchivarlo (Propuesto (Claude)). | DK §5.4; DA; NOM-004 5.4 | Ver F-02. |
@@ -123,7 +124,7 @@ Sayab es una aplicación de escritorio para el consultorio de una médica que tr
 ## 5. Estados
 
 ### 5.1 Paciente
-`Datos incompletos` → `Activo` (al completar el alta) ↔ `Archivado` (archivar y desarchivar, con confirmación y registro en la bitácora).
+`Datos incompletos` → `Activo` (al completar el alta) ↔ `Archivado` (archivar y desarchivar, con confirmación y registro en la bitácora). Un paciente con datos incompletos también se puede archivar; al desarchivarlo vuelve a su estado anterior (D-025).
 
 ### 5.2 Cita
 | Desde | Hacia | Disparador |
@@ -135,7 +136,7 @@ Sayab es una aplicación de escritorio para el consultorio de una médica que tr
 Al archivar un paciente con citas pendientes, Sayab pregunta si se cancelan (Propuesto).
 
 ### 5.3 Nota y nota aclaratoria
-`Borrador` → `Cerrada` → (`Con aclaración` | `Anulada` con motivo). La aclaratoria tiene sus propios `Borrador` → `Cerrada`. Un borrador se puede descartar (Propuesto: queda registrado en la bitácora sin conservar su contenido; **por confirmar** con la revisión jurídica, porque un borrador podría considerarse parte del expediente).
+`Borrador` → `Cerrada` → (`Con aclaración` | `Anulada` con motivo). Un borrador puede pasar a `Descartada`: conserva su contenido, no admite cambios y deja de mostrarse (D-025). La aclaratoria tiene sus propios `Borrador` → `Cerrada` | `Descartada`; no se admiten aclaratorias sobre notas anuladas o descartadas, y una aclaratoria cerrada se corrige con otra.
 
 ## 6. Modelo de información: cambios respecto de DK
 
@@ -160,7 +161,7 @@ Al archivar un paciente con citas pendientes, Sayab pregunta si se cancelan (Pro
 
 **F-06 Reprogramar o cancelar.** Detalle de la cita → «Reprogramar» (nueva fecha y hora libre, RQ-25) o «Cancelar» (confirmación) → se registra en la bitácora.
 
-**F-07 Primera atención.** Desde la cita o el expediente → si el paciente tiene datos incompletos, se completa el alta (RQ-01) → historia clínica: antecedentes (RQ-08) → primera nota en borrador (RQ-09 + RQ-43) → «Cerrar» → la cita pasa a Realizada.
+**F-07 Primera atención.** Desde la cita o el expediente → si el paciente tiene datos incompletos, se completa el alta (RQ-01) → historia clínica: antecedentes (RQ-08) → primera nota en borrador (RQ-09 + RQ-43) → «Cerrar». La cita pasa a Realizada al iniciar la primera nota (RQ-24), no al cerrarla.
 
 **F-08 Atención subsecuente.** Desde la cita o el expediente → nota en borrador (RQ-09) con signos e IMC → «Cerrar».
 
