@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.TestData;
 import app.sayab.db.Database;
+import app.sayab.security.TestKeys;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -47,12 +48,14 @@ class BackupTest {
 
     private Path data;
     private Path backup;
+    private byte[] key;
 
     @BeforeEach
     void createBackup() throws Exception {
         data = Files.createDirectory(directory.resolve("data"));
         backup = directory.resolve("backups/copia.sayabbak");
-        TestData.seeded(data).close();
+        key = TestKeys.install(data, TestData.password());
+        TestData.seeded(data, key).close();
         BackupService.create(data, backup, TestData.password());
     }
 
@@ -72,7 +75,7 @@ class BackupTest {
     void p001BackupFileHasNoPlaintext() throws Exception {
         List<String> texts = List.of("Prueba 01", "555-000-0001", TestData.REASON_TEXT,
                 TestData.DIAGNOSIS_TEXT, "%PDF-", "documento-prueba", BackupService.MANIFEST,
-                "SQLite format", new String(TestData.password()));
+                "SQLite format", "SAYABKEY", new String(TestData.password()));
         for (String text : texts) {
             assertFalse(TestData.contains(backup, text), text);
         }
@@ -205,6 +208,18 @@ class BackupTest {
     }
 
     @Test
+    void aWrongPasswordOrAMissingKeyFileStopsTheBackup() throws Exception {
+        Path second = directory.resolve("backups/segunda.sayabbak");
+        assertThrows(BackupException.class,
+                () -> BackupService.create(data, second, "otra-clave".toCharArray()));
+        Files.delete(data.resolve("sayab.keys"));
+        Files.deleteIfExists(data.resolve("sayab.keys.2"));
+        assertThrows(BackupException.class,
+                () -> BackupService.create(data, second, TestData.password()));
+        assertFalse(Files.exists(second));
+    }
+
+    @Test
     void backupIsRefusedWhileTheDatabaseIsOpen() throws Exception {
         Path second = directory.resolve("backups/segunda.sayabbak");
         try (Database open = open(data)) {
@@ -223,8 +238,8 @@ class BackupTest {
                 () -> BackupService.verify(backup, TestData.password()), "byte " + position);
     }
 
-    private static Database open(Path directory) throws SQLException, IOException {
-        return Database.open(directory.resolve(Database.FILE_NAME), TestData.password());
+    private Database open(Path directory) throws SQLException, IOException {
+        return Database.open(directory.resolve(Database.FILE_NAME), key);
     }
 
     private static byte[] decrypt(byte[] file, byte[] salt, byte[] nonce, int iterations,

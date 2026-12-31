@@ -6,12 +6,12 @@ Sayab es una aplicación de escritorio para el consultorio de **una sola médica
 
 - `docs/ESPECIFICACION_FUNCIONAL_MVP.md` (v0.4): requisitos RQ-nn y RNF-nn. **Aprobados:** RQ-01 a RQ-25, RQ-15b y RQ-43. El resto sigue «Propuesto». Se implementan solo los que pida el hito en curso.
 - `docs/GUIA_VISUAL.md`: paleta, forma y composición. Es la autoridad visual (diseño oficial de Kanara).
-- `db/esquema_v3.sql` (desde P1): esquema vigente. `db/esquema_kanara_v2.sql` y `docs/COTEJO_ESQUEMA_KANARA_V2.md` quedan como referencia y no se modifican.
+- `db/esquema_v3.sql` más `db/migracion_v4.sql` (desde P3): esquema vigente (v4). El v3 ya no se edita. `db/esquema_kanara_v2.sql` y `docs/COTEJO_ESQUEMA_KANARA_V2.md` quedan como referencia y no se modifican.
 - `docs/DEFINICION_FUNCIONAL_BASE.md`: pantallas, glosario y flujos F-01 a F-04.
 - `docs/RECOMENDACION_STACK.md`: motivo del stack y criterios de la prueba de concepto. La prueba de concepto (P0) está en la rama `poc-javafx`, que es solo referencia.
 - El diseño, el alcance y las decisiones se aprueban en la conversación de orquestación (fuera de este repositorio). Aquí solo se implementa lo aprobado.
 - Referencias visuales locales (no se publican, ver `.gitignore`): `.local/referencias/diseno_oficial*.png`. Sus nombres y datos son de ejemplo; en Sayab el producto se llama «Sayab».
-- Hito en curso: `docs/hitos/P2-CAPA-DATOS.md`.
+- Hito en curso: `docs/hitos/P3-CLAVES-ACCESO.md`.
 - Alcance (U-A aprobada): una usuaria, un equipo. Sin multiusuario, roles avanzados, servidor ni sincronización.
 
 ## Restricciones del usuario (obligatorias)
@@ -41,5 +41,5 @@ Sayab es una aplicación de escritorio para el consultorio de **una sola médica
 
 ## Stack
 
-**Común a las dos opciones:** Java 25 · `io.github.willena:sqlite-jdbc` (SQLite cifrado) · JUnit 5 · Gradle con **un solo módulo** · `flake.nix` con devShell · pruebas en GitHub Actions (`windows-latest`).
-**Interfaz:** pendiente de la decisión del usuario (U-C): JavaFX (prueba en `poc-javafx`) o Tauri + React con Java como proceso aparte. Hasta entonces, `dev` no lleva dependencias de interfaz. Las versiones exactas se fijan en la prueba y se documentan. Si una versión no existe o no es compatible, se usa la más cercana compatible y se documenta el motivo.
+Java 25 · JavaFX · AtlantaFX · `io.github.willena:sqlite-jdbc` (SQLite cifrado) · JUnit 5 · Gradle con **un solo módulo** · `flake.nix` con devShell · pruebas en GitHub Actions (`windows-latest`).
+**Interfaz (D-031):** JavaFX, con un componente de agenda propio en lugar de CalendarFX. Se agregará en un hito propio; mientras tanto, `dev` no lleva dependencias de interfaz. Las versiones exactas se documentan al agregarla. Si una versión no existe o no es compatible, se usa la más cercana compatible y se documenta el motivo.

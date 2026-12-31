@@ -48,6 +48,8 @@ class CrossCuttingTest extends ClinicTestBase {
 
         return List.of(
                 () -> patients.createIncomplete(SECRET, "555"),
+                () -> clinic.profile().updateDoctor(
+                        new Profile.Doctor(SECRET, "CEDULA-PRUEBA-002")),
                 () -> patients.create(data(SECRET, SECRET, "555")),
                 () -> patients.complete(incomplete, data(SECRET, SECRET, "555")),
                 () -> patients.update(active, data(SECRET, SECRET, "555")),

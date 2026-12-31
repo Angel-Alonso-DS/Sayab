@@ -2,8 +2,8 @@ package app.sayab.clinic;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -86,7 +86,7 @@ public final class Patients {
      * archived ones.
      */
     public record Patient(long id, Data data, State state, State beforeArchiving,
-            LocalDateTime archivedAt) {
+            Instant archivedAt) {
 
         @Override
         public String toString() {

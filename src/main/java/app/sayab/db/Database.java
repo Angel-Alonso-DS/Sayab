@@ -20,15 +20,15 @@ public final class Database implements AutoCloseable {
 
     public static final String FILE_NAME = "sayab.db";
     public static final String SCHEMA_RESOURCE = "/esquema_v3.sql";
-    /** The {@code PRAGMA user_version} that the schema sets. */
-    public static final int SCHEMA_VERSION = 3;
-
-    /** PBKDF2 iterations of the database key, the same as those of the backup key. */
-    static final int KDF_ITERATIONS = 600_000;
+    public static final String MIGRATION_RESOURCE = "/migracion_v4.sql";
+    /** The {@code PRAGMA user_version} of an up to date database. */
+    public static final int SCHEMA_VERSION = 4;
+    /** Length in bytes of the raw database key. */
+    public static final int KEY_LENGTH = 32;
 
     private static final Logger LOG = Logger.getLogger(Database.class.getName());
 
-    // The driver traces every statement it runs, including "pragma key" with the password in
+    // The driver traces every statement it runs, including "pragma key" with the key in
     // clear, to java.util.logging unless SLF4J is on the class path. Held strongly so that the
     // level survives garbage collection.
     private static final Logger DRIVER_LOG = Logger.getLogger("org.sqlite");
@@ -37,7 +37,7 @@ public final class Database implements AutoCloseable {
         DRIVER_LOG.setLevel(Level.OFF);
     }
 
-    /** The password is right, but the database has another schema version. */
+    /** The key is right, but the database has a schema version that cannot be used. */
     public static final class SchemaVersionException extends SQLException {
 
         private static final long serialVersionUID = 1L;
@@ -53,20 +53,20 @@ public final class Database implements AutoCloseable {
         this.connection = connection;
     }
 
-    /** Creates a new encrypted database in WAL mode with schema version 3. */
-    public static Database create(Path file, char[] password) throws SQLException, IOException {
-        requirePassword(password);
+    /** Creates a new encrypted database in WAL mode with the current schema. */
+    public static Database create(Path file, byte[] key) throws SQLException, IOException {
+        requireKey(key);
         if (Files.exists(file)) {
             throw new FileAlreadyExistsException(file.toString());
         }
-        String schema = readSchema();
-        Connection connection = connect(file, password);
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA journal_mode = WAL");
-            connection.setAutoCommit(false);
-            statement.executeUpdate(schema);
-            connection.commit();
-            connection.setAutoCommit(true);
+        String schema = readScript(SCHEMA_RESOURCE);
+        String migration = readScript(MIGRATION_RESOURCE);
+        Connection connection = connect(file, key);
+        try {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA journal_mode = WAL");
+            }
+            apply(connection, schema, migration);
         } catch (SQLException e) {
             connection.close();
             Files.deleteIfExists(file);
@@ -76,15 +76,25 @@ public final class Database implements AutoCloseable {
         return new Database(connection);
     }
 
-    /** Opens an existing database. Fails if the password or the schema version is wrong. */
-    public static Database open(Path file, char[] password) throws SQLException, IOException {
-        requirePassword(password);
+    /**
+     * Opens an existing database, migrating it first if it has schema version 3. Fails if the
+     * key is wrong, the version is another one or the migrated database does not pass the checks;
+     * in that last case it stays as it was.
+     */
+    public static Database open(Path file, byte[] key) throws SQLException, IOException {
+        requireKey(key);
         if (!Files.isRegularFile(file)) {
             throw new NoSuchFileException(file.toString());
         }
-        Connection connection = connect(file, password);
+        Connection connection = connect(file, key);
         try {
-            requireSchemaVersion(connection);
+            int version = version(connection);
+            if (version == 3) {
+                apply(connection, readScript(MIGRATION_RESOURCE));
+                LOG.info("Database migrated");
+            } else if (version != SCHEMA_VERSION) {
+                throw new SchemaVersionException(version);
+            }
         } catch (SQLException e) {
             connection.close();
             throw e;
@@ -102,30 +112,53 @@ public final class Database implements AutoCloseable {
         connection.close();
     }
 
-    // There is no migration from earlier versions: no real data exists in them.
-    private static void requireSchemaVersion(Connection connection) throws SQLException {
+    private static int version(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement();
                 ResultSet result = statement.executeQuery("PRAGMA user_version")) {
             result.next();
-            int version = result.getInt(1);
-            if (version != SCHEMA_VERSION) {
-                throw new SchemaVersionException(version);
+            return result.getInt(1);
+        }
+    }
+
+    /** Runs the scripts and checks the result, all in one transaction. */
+    private static void apply(Connection connection, String... scripts) throws SQLException {
+        connection.setAutoCommit(false);
+        boolean committed = false;
+        try (Statement statement = connection.createStatement()) {
+            for (String script : scripts) {
+                statement.executeUpdate(script);
             }
+            try (ResultSet broken = statement.executeQuery("PRAGMA foreign_key_check")) {
+                if (broken.next()) {
+                    throw new SQLException("Foreign key check failed");
+                }
+            }
+            try (ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
+                if (!result.next() || !"ok".equals(result.getString(1))) {
+                    throw new SQLException("Integrity check failed");
+                }
+            }
+            connection.commit();
+            committed = true;
+        } finally {
+            if (!committed) {
+                connection.rollback();
+            }
+            connection.setAutoCommit(true);
         }
     }
 
-    private static void requirePassword(char[] password) {
-        // The driver skips encryption altogether when the key is empty.
-        if (password == null || password.length == 0) {
-            throw new IllegalArgumentException("A password is required");
+    private static void requireKey(byte[] key) {
+        if (key == null || key.length != KEY_LENGTH) {
+            throw new IllegalArgumentException("A key of 32 bytes is required");
         }
     }
 
-    private static Connection connect(Path file, char[] password) throws SQLException {
-        // The driver only accepts the key as a String, which cannot be wiped from memory.
+    private static Connection connect(Path file, byte[] key) throws SQLException {
+        // A raw key skips the key derivation of the driver. The driver turns it into a String,
+        // which cannot be wiped from memory.
         Connection connection = SQLiteMCChacha20Config.getDefault()
-                .setKdfIter(KDF_ITERATIONS)
-                .withKey(new String(password))
+                .withRawUnsaltedKey(key.clone())
                 .build()
                 .createConnection("jdbc:sqlite:" + file.toAbsolutePath());
         try (Statement statement = connection.createStatement()) {
@@ -140,8 +173,8 @@ public final class Database implements AutoCloseable {
         return connection;
     }
 
-    private static String readSchema() throws IOException {
-        try (InputStream in = Database.class.getResourceAsStream(SCHEMA_RESOURCE)) {
+    private static String readScript(String resource) throws IOException {
+        try (InputStream in = Database.class.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IOException("Schema resource not found");
             }

@@ -1,6 +1,8 @@
 package app.sayab.backup;
 
 import app.sayab.db.Database;
+import app.sayab.security.AccessException;
+import app.sayab.security.DataKeys;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,6 +23,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,8 +39,9 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Creates, verifies and restores encrypted backups. A backup is a ZIP holding the encrypted
- * database, the documents folder and a manifest with their SHA-256, wrapped by
- * {@link BackupCrypto}. The plaintext ZIP is never written to disk.
+ * database, the key file, the documents folder and a manifest with their SHA-256, wrapped by
+ * {@link BackupCrypto}. The plaintext ZIP is never written to disk. The password is that of the
+ * account: it encrypts the backup and opens the key file, which gives the database key.
  *
  * <p>Limit of the proof of concept: verification and restoration keep the backup in memory.
  */
@@ -46,6 +50,7 @@ public final class BackupService {
     /** Folder of the attached files, inside the data directory. */
     public static final String DOCUMENTS_DIRECTORY = "documents";
 
+    static final String KEYS = "sayab.keys";
     static final String MANIFEST = "manifest.txt";
     private static final String MANIFEST_HEADER = "sayab-backup 1";
     private static final Logger LOG = Logger.getLogger(BackupService.class.getName());
@@ -65,12 +70,15 @@ public final class BackupService {
         }
         Path parent = target.toAbsolutePath().getParent();
         Files.createDirectories(parent);
+        // Before writing anything: a wrong password stops here. It also repairs the key file.
+        byte[] key = databaseKey(dataDirectory, password);
         Path work = Files.createTempDirectory(parent, ".sayab-backup-");
         try {
-            Path databaseCopy = copyDatabase(dataDirectory, work, password);
+            Path databaseCopy = copyDatabase(dataDirectory, work, key);
 
             Map<String, Path> files = new LinkedHashMap<>();
             files.put(Database.FILE_NAME, databaseCopy);
+            files.put(KEYS, dataDirectory.resolve(KEYS));
             files.putAll(documents(dataDirectory));
 
             Path partial = work.resolve("backup.part");
@@ -78,6 +86,7 @@ public final class BackupService {
             verify(partial, password);
             publish(partial, target);
         } finally {
+            Arrays.fill(key, (byte) 0);
             deleteRecursively(work);
         }
         LOG.info("Backup created");
@@ -119,7 +128,7 @@ public final class BackupService {
 
     /**
      * Checks that the backup decrypts, that its files match the manifest and that its database
-     * opens with the password.
+     * opens with the key that the password gets from its key file.
      */
     public static void verify(Path backup, char[] password) throws IOException, SQLException {
         Map<String, byte[]> entries = read(backup, password);
@@ -128,7 +137,8 @@ public final class BackupService {
         try {
             Path database = work.resolve(Database.FILE_NAME);
             Files.write(database, entries.get(Database.FILE_NAME));
-            checkDatabase(database, password);
+            Files.write(work.resolve(KEYS), entries.get(KEYS));
+            checkDatabase(database, work, password);
         } finally {
             deleteRecursively(work);
         }
@@ -154,7 +164,7 @@ public final class BackupService {
                 Files.createDirectories(file.getParent());
                 Files.write(file, entry.getValue());
             }
-            checkDatabase(staging.resolve(Database.FILE_NAME), password);
+            checkDatabase(staging.resolve(Database.FILE_NAME), staging, password);
             // Fails, leaving the target untouched, if something was written there meanwhile.
             Files.deleteIfExists(target);
             Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
@@ -169,10 +179,10 @@ public final class BackupService {
      * have no open connection while the file is copied: on POSIX systems closing any other
      * descriptor of the file would drop its locks.
      */
-    private static Path copyDatabase(Path dataDirectory, Path work, char[] password)
+    private static Path copyDatabase(Path dataDirectory, Path work, byte[] key)
             throws IOException, SQLException {
         Path source = dataDirectory.resolve(Database.FILE_NAME);
-        try (Database database = Database.open(source, password);
+        try (Database database = Database.open(source, key);
                 Statement statement = database.connection().createStatement();
                 ResultSet result = statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)")) {
             if (!result.next() || result.getInt(1) != 0) {
@@ -186,13 +196,31 @@ public final class BackupService {
         }
         Path copy = work.resolve(Database.FILE_NAME);
         Files.copy(source, copy);
-        checkDatabase(copy, password);
+        checkDatabase(copy, key);
         return copy;
     }
 
-    private static void checkDatabase(Path file, char[] password)
+    private static void checkDatabase(Path file, Path keysDirectory, char[] password)
             throws IOException, SQLException {
-        try (Database database = Database.open(file, password);
+        byte[] key = databaseKey(keysDirectory, password);
+        try {
+            checkDatabase(file, key);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
+    }
+
+    private static byte[] databaseKey(Path directory, char[] password) throws IOException {
+        try {
+            return DataKeys.databaseKey(directory, password).orElseThrow(
+                    () -> new BackupException("The password does not open the key file"));
+        } catch (AccessException.KeyFileDamaged e) {
+            throw new BackupException("The key file is missing or damaged");
+        }
+    }
+
+    private static void checkDatabase(Path file, byte[] key) throws IOException, SQLException {
+        try (Database database = Database.open(file, key);
                 Statement statement = database.connection().createStatement();
                 ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
             if (!result.next() || !"ok".equals(result.getString(1))) {
@@ -289,7 +317,8 @@ public final class BackupService {
             }
             listed++;
         }
-        if (listed != entries.size() || !entries.containsKey(Database.FILE_NAME)) {
+        if (listed != entries.size() || !entries.containsKey(Database.FILE_NAME)
+                || !entries.containsKey(KEYS)) {
             throw new BackupException("The backup content does not match the manifest");
         }
     }

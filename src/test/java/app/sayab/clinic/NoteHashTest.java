@@ -49,7 +49,7 @@ class NoteHashTest extends ClinicTestBase {
     @Test
     void p205ReopeningTheDatabaseDoesNotChangeTheResult() throws Exception {
         database.close();
-        database = Database.open(directory.resolve(Database.FILE_NAME), TestData.password());
+        database = Database.open(directory.resolve(Database.FILE_NAME), TestData.databaseKey());
         clinic = new Clinic(database, CLOCK);
 
         assertTrue(clinic.notes().verify(1));
