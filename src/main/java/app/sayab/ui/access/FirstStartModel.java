@@ -1,0 +1,252 @@
+package app.sayab.ui.access;
+
+import app.sayab.backup.Restore;
+import app.sayab.clinic.Profile;
+import app.sayab.security.Access;
+import app.sayab.security.Session;
+import app.sayab.ui.AppContext;
+import app.sayab.ui.Messages;
+import app.sayab.ui.SessionController;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.random.RandomGenerator;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+
+/** The first start (P-02): from scratch or restoring a backup. */
+public final class FirstStartModel {
+
+    public enum Step { CHOICE, DOCTOR, ACCOUNT, CODE, RESTORE }
+
+    public final ObjectProperty<Step> step = new SimpleObjectProperty<>(Step.CHOICE);
+    public final StringProperty error = new SimpleStringProperty();
+
+    public final StringProperty doctorName = new SimpleStringProperty("");
+    public final StringProperty licence = new SimpleStringProperty("");
+    public final StringProperty username = new SimpleStringProperty("");
+    public final StringProperty password = new SimpleStringProperty("");
+    public final StringProperty repeat = new SimpleStringProperty("");
+    /** What is wrong with the password as typed, or that it will do. */
+    public final StringProperty passwordHint = new SimpleStringProperty("");
+
+    /** The recovery code, only while it is being shown. */
+    public final StringProperty code = new SimpleStringProperty("");
+    public final StringProperty firstGroup = new SimpleStringProperty("");
+    public final StringProperty secondGroup = new SimpleStringProperty("");
+
+    public final ObservableList<Restore.Available> backups = FXCollections.observableArrayList();
+    public final ObjectProperty<Path> backupFile = new SimpleObjectProperty<>();
+    public final BooleanProperty withCode = new SimpleBooleanProperty();
+    public final StringProperty secret = new SimpleStringProperty("");
+
+    private final AppContext context;
+    private final SessionController controller;
+    private final RandomGenerator random;
+    private Access.FirstStart prepared;
+    private int[] asked = {0, 1};
+    private boolean working;
+
+    public FirstStartModel(AppContext context, SessionController controller,
+            RandomGenerator random) {
+        this.context = context;
+        this.controller = controller;
+        this.random = random;
+        password.addListener((observed, old, now) -> explain());
+        username.addListener((observed, old, now) -> explain());
+    }
+
+    private void explain() {
+        if (password.get().isEmpty()) {
+            passwordHint.set("Al menos 10 caracteres. Puede ser una frase.");
+            return;
+        }
+        passwordHint.set(Access.passwordProblem(password.get().toCharArray(), username.get(),
+                doctorName.get()).orElse("La contraseña sirve."));
+    }
+
+    public void fromScratch() {
+        error.set(null);
+        explain();
+        step.set(Step.DOCTOR);
+    }
+
+    public void doctorDone() {
+        if (doctorName.get().isBlank() || licence.get().isBlank()) {
+            error.set("Escriba el nombre y la cédula profesional.");
+            return;
+        }
+        error.set(null);
+        step.set(Step.ACCOUNT);
+    }
+
+    /** Prepares the installation and its code; nothing is written yet. */
+    public void accountDone() {
+        if (working) {
+            return;
+        }
+        if (!password.get().equals(repeat.get())) {
+            error.set("Las dos contraseñas no coinciden.");
+            return;
+        }
+        error.set(null);
+        working = true;
+        Profile.Doctor doctor =
+                new Profile.Doctor(doctorName.get().strip(), licence.get().strip());
+        String name = username.get();
+        char[] secretPassword = password.get().toCharArray();
+        context.worker().run(() -> {
+            try {
+                return context.access().prepareFirstStart(doctor, name, secretPassword);
+            } finally {
+                Arrays.fill(secretPassword, '\0');
+            }
+        }, start -> {
+            working = false;
+            prepared = start;
+            code.set(new String(start.recoveryCode()));
+            int first = random.nextInt(groups());
+            int second = (first + 1 + random.nextInt(groups() - 1)) % groups();
+            asked = new int[] {Math.min(first, second), Math.max(first, second)};
+            firstGroup.set("");
+            secondGroup.set("");
+            step.set(Step.CODE);
+        }, this::fail);
+    }
+
+    private int groups() {
+        return code.get().split("-").length;
+    }
+
+    /** The positions, from 1, of the two groups that have to be typed. */
+    public List<Integer> askedGroups() {
+        return List.of(asked[0] + 1, asked[1] + 1);
+    }
+
+    /** Without the two groups there is no going on. */
+    public void codeDone() {
+        if (working || prepared == null) {
+            return;
+        }
+        String[] parts = code.get().split("-");
+        if (!typed(firstGroup).equals(parts[asked[0]])
+                || !typed(secondGroup).equals(parts[asked[1]])) {
+            error.set("Los grupos no coinciden con el código. Revíselo en su copia.");
+            return;
+        }
+        error.set(null);
+        working = true;
+        Access.FirstStart start = prepared;
+        context.worker().run(() -> controller.enter(start.commit()), needsFolder -> {
+            forget();
+            controller.entered(needsFolder);
+        }, this::fail);
+    }
+
+    private static String typed(StringProperty group) {
+        return group.get().strip().toUpperCase(Locale.ROOT);
+    }
+
+    public void back() {
+        error.set(null);
+        Step now = step.get();
+        if (now == Step.CODE) {
+            forget();
+            step.set(Step.ACCOUNT);
+        } else if (now == Step.ACCOUNT) {
+            step.set(Step.DOCTOR);
+        } else {
+            step.set(Step.CHOICE);
+        }
+    }
+
+    private void forget() {
+        if (prepared != null) {
+            prepared.close();
+            prepared = null;
+        }
+        code.set("");
+    }
+
+    /** Proposes the newest backup of the folder of OneDrive, if there is one. */
+    public void restoreBackup() {
+        error.set(null);
+        secret.set("");
+        step.set(Step.RESTORE);
+        context.folders().suggestedBackupFolder().ifPresent(folder -> context.worker().run(
+                () -> Restore.available(folder), found -> {
+                    backups.setAll(found);
+                    if (backupFile.get() == null && !found.isEmpty()) {
+                        backupFile.set(found.getFirst().file());
+                    }
+                }, this::fail));
+    }
+
+    /** With the recovery code, a new password has to be set to get in. */
+    public void restore() {
+        if (working) {
+            return;
+        }
+        Path file = backupFile.get();
+        if (file == null || secret.get().isBlank()) {
+            error.set("Elija el respaldo y escriba la contraseña o el código.");
+            return;
+        }
+        boolean byCode = withCode.get();
+        if (byCode) {
+            if (!password.get().equals(repeat.get())) {
+                error.set("Las dos contraseñas no coinciden.");
+                return;
+            }
+            var problem = Access.passwordProblem(password.get().toCharArray(), "", "");
+            if (problem.isPresent()) {
+                error.set(problem.get());
+                return;
+            }
+        }
+        error.set(null);
+        working = true;
+        char[] typed = secret.get().toCharArray();
+        char[] newPassword = password.get().toCharArray();
+        boolean[] committed = {false};
+        context.worker().run(() -> {
+            try {
+                Restore restore = new Restore(context.folders(), context.clock());
+                try (Restore.Prepared verified = byCode
+                        ? restore.withRecoveryCode(file, typed)
+                        : restore.withPassword(file, typed)) {
+                    verified.commit();
+                }
+                committed[0] = true;
+                Session session = byCode
+                        ? context.access().recover(typed, newPassword)
+                        : context.access().login(
+                                context.access().username().orElseThrow(), typed);
+                return controller.enter(session);
+            } finally {
+                Arrays.fill(typed, '\0');
+                Arrays.fill(newPassword, '\0');
+            }
+        }, needsFolder -> {
+            forget();
+            controller.entered(needsFolder);
+        }, failure -> {
+            fail(failure);
+            if (committed[0]) {
+                controller.toLogin("El respaldo se restauró. " + Messages.of(failure));
+            }
+        });
+    }
+
+    private void fail(Throwable failure) {
+        working = false;
+        error.set(Messages.of(failure));
+    }
+}

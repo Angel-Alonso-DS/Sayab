@@ -1,0 +1,100 @@
+package app.sayab.ui.agenda;
+
+import app.sayab.clinic.Appointments;
+import app.sayab.clinic.Clinic;
+import app.sayab.clinic.Patients;
+import app.sayab.ui.AppContext;
+import app.sayab.ui.Messages;
+import app.sayab.ui.common.Labels;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+
+/** One appointment (P-18): reschedule, cancel, not shown and done. */
+public final class DetailModel {
+
+    public final ObjectProperty<Appointments.Appointment> appointment =
+            new SimpleObjectProperty<>();
+    public final StringProperty name = new SimpleStringProperty("");
+    public final StringProperty phone = new SimpleStringProperty("");
+    public final ObjectProperty<LocalDate> date = new SimpleObjectProperty<>();
+    public final ObjectProperty<LocalTime> time = new SimpleObjectProperty<>();
+    public final StringProperty error = new SimpleStringProperty();
+
+    private final AppContext context;
+    private final long id;
+    private final Runnable changed;
+    private boolean working;
+
+    public DetailModel(AppContext context, long id, Runnable changed) {
+        this.context = context;
+        this.id = id;
+        this.changed = changed;
+    }
+
+    private record Loaded(Appointments.Appointment appointment, Patients.Data patient) {
+    }
+
+    public void load() {
+        context.worker().run(() -> {
+            Clinic clinic = context.clinic();
+            Appointments.Appointment found = clinic.appointments().find(id);
+            return new Loaded(found, clinic.patients().find(found.patientId()).data());
+        }, loaded -> {
+            name.set(Labels.name(loaded.patient()));
+            phone.set(loaded.patient().phone());
+            date.set(loaded.appointment().start().toLocalDate());
+            time.set(loaded.appointment().start().toLocalTime());
+            appointment.set(loaded.appointment());
+        }, failure -> error.set(Messages.of(failure)));
+    }
+
+    /** Only a pending appointment can change. */
+    public boolean pending() {
+        return appointment.get() != null
+                && appointment.get().status() == Appointments.Status.PENDING;
+    }
+
+    public void reschedule() {
+        if (date.get() == null || time.get() == null) {
+            error.set("Elija la fecha y la hora.");
+            return;
+        }
+        LocalDateTime start = LocalDateTime.of(date.get(), time.get());
+        change(() -> context.clinic().appointments().reschedule(id, start));
+    }
+
+    public void cancel() {
+        change(() -> context.clinic().appointments().cancel(id));
+    }
+
+    public void markMissed() {
+        change(() -> context.clinic().appointments().markMissed(id));
+    }
+
+    public void markDone() {
+        change(() -> context.clinic().appointments().markDone(id));
+    }
+
+    private void change(Runnable operation) {
+        if (working) {
+            return;
+        }
+        working = true;
+        error.set(null);
+        context.worker().run(() -> {
+            operation.run();
+            return null;
+        }, ignored -> {
+            working = false;
+            changed.run();
+        }, failure -> {
+            working = false;
+            error.set(Messages.of(failure));
+        });
+    }
+}
