@@ -7,10 +7,13 @@ import app.sayab.security.AccessException;
 import app.sayab.security.OpenedKeys;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
@@ -209,8 +212,7 @@ public final class Restore {
             }
             Path previous = freePrevious();
             Path marker = folders.tmp().resolve(MARKER);
-            Files.writeString(marker, previous.getFileName() + "\n" + staging.getFileName(),
-                    StandardCharsets.UTF_8);
+            writeDurably(marker, previous.getFileName() + "\n" + staging.getFileName());
             try {
                 move(data, previous);
                 betweenMoves.run();
@@ -292,6 +294,18 @@ public final class Restore {
             }
         }
         Files.delete(marker);
+    }
+
+    /** The content is on the disk when this returns. */
+    private static void writeDurably(Path file, String content) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+            ByteBuffer buffer = ByteBuffer.wrap(content.getBytes(StandardCharsets.UTF_8));
+            while (buffer.hasRemaining()) {
+                channel.write(buffer);
+            }
+            channel.force(true);
+        }
     }
 
     private static void move(Path from, Path to) throws IOException {
