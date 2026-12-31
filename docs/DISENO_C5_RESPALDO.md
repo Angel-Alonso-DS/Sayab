@@ -65,7 +65,10 @@
 - **Regla (D-034):**
   - el más reciente de cada uno de los **últimos 7 días con respaldo**;
   - más el más reciente de cada uno de los **últimos 12 meses naturales**.
-- Sayab borra **solo sus propios archivos**: los de su carpeta, con el patrón de nombre y la cabecera válida. Lo hace solo después de verificar el respaldo nuevo, y queda en la bitácora.
+- Sayab borra **solo sus propios archivos**, con el patrón de nombre:
+  - **en la carpeta elegida**, los que coinciden en **nombre y tamaño** con un respaldo registrado en `backups`, **sin abrirlos**, para no descargar los que OneDrive tiene solo en la nube;
+  - **en `respaldos-locales\`**, los que tienen una **cabecera** válida de esta instalación.
+  Lo hace solo después de verificar el respaldo nuevo, y queda en la bitácora.
 - **Espacio:** cada respaldo es completo e incluye todos los documentos. Con unos 20 respaldos, 500 MB de documentos ocuparían unos 10 GB y no cabrían en el plan gratuito de OneDrive. Sayab avisa cuando un respaldo supera un umbral. Los respaldos incrementales quedan después del MVP.
 - **Alternativa:** no borrar nunca, y que la doctora los gestione. Desaconsejado, porque llenaría OneDrive sin que ella lo note.
 

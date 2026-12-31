@@ -37,7 +37,7 @@ Presentar un **plan breve** y **esperar la aprobación del usuario**. El plan de
    - el estado «respaldo atrasado», con más de 3 días sin respaldo verificado en la carpeta elegida.
 5. **Retención (§6):**
    - se conservan los 7 más recientes y uno por mes durante 12 meses;
-   - Sayab borra **solo** sus archivos (patrón de nombre y cabecera v2 válida) y **solo después** de verificar el nuevo;
+   - Sayab borra **solo** sus archivos, con el patrón de nombre (en la carpeta elegida, los que coinciden en nombre y tamaño con un respaldo registrado en `backups`, sin abrirlos; en `respaldos-locales\`, los de cabecera v2 válida de esta instalación) y **solo después** de verificar el nuevo;
    - cada borrado queda en la bitácora con una acción nueva, `eliminar_respaldo` (entidad `respaldo`). Requiere la **migración v5**, que termina con las mismas verificaciones de integridad que v4.
 6. **Restaurar (§7):**
    - **en otra computadora:** con la contraseña de ese respaldo o con el código, en una carpeta de datos vacía;

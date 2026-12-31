@@ -5,11 +5,11 @@
 
 ## Resultado
 
-`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **165 pruebas, 0 fallos, 0 omitidas** en NixOS.
+`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **166 pruebas, 0 fallos, 0 omitidas** en NixOS.
 
 En Windows, la primera ejecución de `windows-test` pasó 159 pruebas y falló una (`RetentionTest.p407TheLatest…`): construía rutas con `:`. Se corrigió la prueba, sin cambios en el código de producción. Después vinieron las correcciones H1 a H3 de la auditoría, así que falta la ejecución en Windows con ellas (P4-12).
 
-En Windows se omitirá `p407TheChosenFolderIsAppliedWithoutOpeningAnyFile`, que quita permisos de lectura POSIX; `p407TheChosenFolderIsAppliedByNameAndSize` sí corre allí.
+En Windows se omitirán `p407TheChosenFolderIsAppliedWithoutOpeningAnyFile` y `listingOpensNoFile`, que quitan permisos de lectura POSIX; `p407TheChosenFolderIsAppliedByNameAndSize` y `theNewestByTheDateOfItsNameIsProposedFirst` sí corren allí.
 
 ## Criterios
 
@@ -36,7 +36,7 @@ En Windows se omitirá `p407TheChosenFolderIsAppliedWithoutOpeningAnyFile`, que 
 | RQ-31 | `Backups.chooseFolder`, `folder` | `theBackupFolderCannotBeInsideTheData` |
 | RQ-35 | `Backups.create`, `dueOnClose`, `dueOnLock` | `p404*`, `p408*` |
 | RQ-36 | Verificación en `create`; `Result`; `overdue` | `p404*`, `p408Overdue…`, `TamperingTest` |
-| RQ-37 (parte sin interfaz) | `Restore.withPassword`, `withRecoveryCode`, `commit`, `recoverInterrupted`, `available` | `p405*`, `p406*`, `RestoreTest` |
+| RQ-37 (parte sin interfaz) | `Restore.withPassword`, `withRecoveryCode`, `commit`, `recoverInterrupted`, `available` | `p405*`, `p406*`, `RestoreTest` (incluye `listingOpensNoFile`) |
 | RNF-03 | Mensajes fijos, sin secretos en logs | `BackupSecretsTest` |
 
 ## Formato `.sayabbak` v2
@@ -77,6 +77,10 @@ Después, los bloques: marca (1 byte; 1 = último) · longitud (4) · texto cifr
 
 La regla 1 de F-04 («antes de restaurar se crea automáticamente un respaldo del estado actual», Propuesto) **se sustituye**: la carpeta `datos\` se mueve a `datos-anteriores-AAAA-MM-DD-HHMM\` y no se borra. Funciona también con la base dañada, cuando no se podría respaldar. Las reglas 2 a 4 se mantienen: se verifica antes de tocar nada; la restauración se termina o se deshace; `Restore` entrega la fecha del respaldo y la de los datos para la confirmación.
 
+## Proponer un respaldo al restaurar
+
+`Restore.available` ordena por la **fecha y hora del nombre** (`Sayab-AAAA-MM-DD-HHMM[-n]`, hora local) y **no abre ningún archivo**; solo se lee el que se elija. Consecuencias: un archivo renombrado no aparece en la lista (se puede elegir a mano), y un archivo con el nombre correcto que no sea un respaldo aparece y se rechaza al elegirlo.
+
 ## Restaurar en dos pasos
 
 Con datos existentes se escribe `tmp\restauracion.pendiente`, se fuerza su escritura al disco (`force(true)`), se mueve `datos\` y después lo preparado. Si se interrumpe, `recoverInterrupted` termina la restauración si lo preparado sigue ahí, y si no, devuelve los datos anteriores. Después vacía `tmp\`.
@@ -84,7 +88,6 @@ Con datos existentes se escribe `tmp\restauracion.pendiente`, se fuerza su escri
 ## Límites conocidos
 
 1. **En la carpeta elegida, un respaldo que no conste en la base no se borra** nunca: por ejemplo, el que se usó para restaurar (no contiene su propia fila), los posteriores a él y los de otra instalación. El hash registrado no se compara, porque exigiría leer el archivo: otro archivo con el mismo nombre y tamaño se trataría como el respaldo registrado. No se comprobó en Windows que listar, medir y borrar un archivo que está solo en la nube no lo descargue.
-   `Restore.available`, que se usa al restaurar, sí lee la cabecera de cada `.sayabbak` de la carpeta, y con «Archivos a petición» podría descargarlos.
 2. **Documentos en claro en `tmp\`** desde que se prepara una restauración hasta que se confirma o descarta, o hasta el siguiente arranque. Lo resuelve P5. La verificación no los escribe.
 3. Sayab **no sabe si OneDrive subió** el archivo. Tampoco se comprobó cómo sincroniza OneDrive un archivo nombrado con enlace duro.
 4. Si se corta la luz mientras se copia, puede quedar un `.sayabbak.part` en el destino. No tiene el nombre final y la retención no lo borra.
