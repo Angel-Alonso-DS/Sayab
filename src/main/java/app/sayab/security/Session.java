@@ -43,6 +43,12 @@ public final class Session implements AutoCloseable {
         return username;
     }
 
+    /** The keys of this installation, for a backup. The caller closes them. */
+    public OpenedKeys keys() {
+        requireOpen();
+        return Access.guarded(() -> new OpenedKeys(keys.current(dataKey), dataKey));
+    }
+
     String doctorName() {
         return clinic.profile().doctor().map(Profile.Doctor::name).orElse("");
     }

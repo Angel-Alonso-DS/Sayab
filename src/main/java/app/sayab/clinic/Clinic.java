@@ -12,6 +12,7 @@ public final class Clinic {
     private final Notes notes;
     private final History history;
     private final Account account;
+    private final BackupLog backups;
 
     /** The clock sets the record timestamps and what "today" is. */
     public Clinic(Database database, Clock clock) {
@@ -22,6 +23,7 @@ public final class Clinic {
         notes = new Notes(store, patients);
         history = new History(store);
         account = new Account(store, profile);
+        backups = new BackupLog(store);
     }
 
     public Profile profile() {
@@ -46,5 +48,9 @@ public final class Clinic {
 
     public Account account() {
         return account;
+    }
+
+    public BackupLog backups() {
+        return backups;
     }
 }
