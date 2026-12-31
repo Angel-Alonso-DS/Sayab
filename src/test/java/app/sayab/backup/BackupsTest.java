@@ -72,8 +72,8 @@ class BackupsTest extends BackupTestBase {
                 "estudio-ficticio", "manifest.txt", "SQLite format", PASSWORD, code)) {
             assertFalse(TestData.contains(result.folderFile().orElseThrow(), text), text);
         }
-        assertEquals(List.of("manual|carpeta|correcta|completado|1|5|",
-                "manual|local|correcta|completado|1|5|"),
+        assertEquals(List.of("manual|carpeta|correcta|completado|1|6|",
+                "manual|local|correcta|completado|1|6|"),
                 rows("SELECT tipo, destino, verificacion, estado, cifrado, version_esquema"
                         + " FROM backups ORDER BY id"));
         assertEquals(List.of("1|"), rows("SELECT count(*) FROM registro_actividad"

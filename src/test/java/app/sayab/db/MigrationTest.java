@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.mc.SQLiteMCChacha20Config;
 
-/** P3-11 and P4-10: from the former schema versions to the current one. */
+/** P3-11, P4-10 and D-036: from the former schema versions to the current one. */
 class MigrationTest {
 
     private static final String SCHEMA = "SELECT type, name, sql FROM sqlite_schema"
@@ -80,7 +80,7 @@ class MigrationTest {
 
         try (Database database = migrate()) {
             Connection connection = database.connection();
-            assertEquals(List.of("5|"), TestData.rows(connection, "PRAGMA user_version"));
+            assertEquals(List.of("6|"), TestData.rows(connection, "PRAGMA user_version"));
             assertEquals(rows, contents(connection));
             assertEquals(schema, TestData.rows(connection, SCHEMA));
             assertEquals(List.of("null|"),
@@ -144,11 +144,39 @@ class MigrationTest {
         }
 
         try (Database database = migrate()) {
-            assertEquals(List.of("5|"),
+            assertEquals(List.of("6|"),
                     TestData.rows(database.connection(), "PRAGMA user_version"));
             assertEquals(rows, contents(database.connection()));
             assertEquals(List.of("usuaria|"),
                     TestData.rows(database.connection(), "SELECT usuario FROM usuario"));
+        }
+    }
+
+    /** A database that P4 left at version 5, with rows in the rebuilt table. */
+    @Test
+    void d036FromVersion5KeepingTheBackupRows() throws Exception {
+        String rows = "SELECT * FROM backups ORDER BY id";
+        List<String> before;
+        try (Connection connection = raw(file);
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate(Files.readString(Path.of("db/migracion_v4.sql")));
+            statement.executeUpdate(Files.readString(Path.of("db/migracion_v5.sql")));
+            statement.executeUpdate("INSERT INTO backups (id, tipo, destino, ruta_archivo,"
+                    + " verificacion, tamano_bytes, hash_integridad, version_esquema, fecha)"
+                    + " VALUES (7, 'manual', 'carpeta', 'respaldo-ficticio', 'correcta', 10,"
+                    + " 'x', 5, '2026-03-03 10:00:00')");
+            before = TestData.rows(connection, rows);
+        }
+
+        try (Database database = migrate()) {
+            assertEquals(List.of("6|"),
+                    TestData.rows(database.connection(), "PRAGMA user_version"));
+            assertEquals(before, TestData.rows(database.connection(), rows));
+            try (Statement statement = database.connection().createStatement()) {
+                statement.executeUpdate("UPDATE backups SET verificacion = 'incompleta'");
+                assertThrows(SQLException.class, () -> statement.executeUpdate(
+                        "UPDATE backups SET verificacion = 'otra'"));
+            }
         }
     }
 

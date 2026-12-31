@@ -100,7 +100,7 @@ class DatabaseTest {
         try (Database database = Database.open(
                 directory.resolve(Database.FILE_NAME), TestData.databaseKey())) {
             Connection connection = database.connection();
-            assertEquals(List.of("5|"), TestData.rows(connection, "PRAGMA user_version"));
+            assertEquals(List.of("6|"), TestData.rows(connection, "PRAGMA user_version"));
             assertEquals(List.of("alergias|", "antecedentes|", "backups|", "citas|",
                     "citas_reprogramaciones|", "configuracion|", "documentos|",
                     "gineco_obstetricos|", "notas|", "notas_aclaratorias|", "pacientes|",
@@ -120,7 +120,7 @@ class DatabaseTest {
     @Test
     void p101OtherSchemaVersionsAreRejectedWithoutExposingData() throws Exception {
         Path file = directory.resolve(Database.FILE_NAME);
-        for (int version : new int[] {0, 2, 6}) {
+        for (int version : new int[] {0, 2, 7}) {
             Files.deleteIfExists(file);
             try (Database database = TestData.seeded(directory);
                     Statement statement = database.connection().createStatement()) {
@@ -129,7 +129,7 @@ class DatabaseTest {
             Database.SchemaVersionException error = assertThrows(
                     Database.SchemaVersionException.class,
                     () -> Database.open(file, TestData.databaseKey()));
-            assertEquals("Unsupported database version " + version + ", expected 5",
+            assertEquals("Unsupported database version " + version + ", expected 6",
                     error.getMessage());
             // SQLite removes the log only when the last connection closes.
             assertFalse(Files.exists(directory.resolve(Database.FILE_NAME + "-wal")));
@@ -141,7 +141,8 @@ class DatabaseTest {
     void p110TriggerMessagesAreFixedTexts() throws Exception {
         String schema = Files.readString(Path.of("db/esquema_v3.sql"))
                 + Files.readString(Path.of("db/migracion_v4.sql"))
-                + Files.readString(Path.of("db/migracion_v5.sql"));
+                + Files.readString(Path.of("db/migracion_v5.sql"))
+                + Files.readString(Path.of("db/migracion_v6.sql"));
         long raises = Pattern.compile("RAISE\\(").matcher(schema).results().count();
         long literals = Pattern.compile("RAISE\\(ABORT, '[^'|]*'\\)").matcher(schema)
                 .results().count();

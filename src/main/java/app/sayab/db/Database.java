@@ -24,9 +24,9 @@ public final class Database implements AutoCloseable {
     public static final String SCHEMA_RESOURCE = "/esquema_v3.sql";
     /** The scripts that take version 3 to the current one, in order. */
     public static final List<String> MIGRATION_RESOURCES =
-            List.of("/migracion_v4.sql", "/migracion_v5.sql");
+            List.of("/migracion_v4.sql", "/migracion_v5.sql", "/migracion_v6.sql");
     /** The {@code PRAGMA user_version} of an up to date database. */
-    public static final int SCHEMA_VERSION = 5;
+    public static final int SCHEMA_VERSION = 6;
     /** Length in bytes of the raw database key. */
     public static final int KEY_LENGTH = 32;
 

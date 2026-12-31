@@ -62,7 +62,7 @@ class TamperingTest extends BackupTestBase {
         assertEquals("SAYABBAK", new String(original, 0, 8));
         assertEquals(2, ByteBuffer.wrap(original).getShort(8));
         assertEquals(clock.instant().toEpochMilli(), ByteBuffer.wrap(original).getLong(10));
-        assertEquals(5, ByteBuffer.wrap(original).getShort(18));
+        assertEquals(6, ByteBuffer.wrap(original).getShort(18));
         assertEquals(1 << 20, ByteBuffer.wrap(original).getInt(20));
         assertEquals("SAYABKEY", new String(original, 60, 8));
         assertEquals(3, blocks.size());
