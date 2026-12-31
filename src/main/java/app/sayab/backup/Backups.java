@@ -1,5 +1,6 @@
 package app.sayab.backup;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.clinic.BackupLog;
 import app.sayab.clinic.ClinicException;
@@ -41,10 +42,11 @@ public final class Backups {
 
     /**
      * What a backup left. A file is empty if it did not reach that destination;
-     * {@code folderFailed} tells that apart from no folder being chosen.
+     * {@code folderFailed} tells that apart from no folder being chosen;
+     * {@code missingOrDamaged} counts the documents that made it incomplete.
      */
     public record Result(Optional<Path> folderFile, Optional<Path> localFile,
-            boolean folderFailed, long size) {
+            boolean folderFailed, long size, int missingOrDamaged) {
     }
 
     /** What is done with a file just published; replaced in tests to damage it. */
@@ -73,6 +75,7 @@ public final class Backups {
 
     /** Creates the folder if needed. It cannot be inside the data of Sayab, nor contain it. */
     public void chooseFolder(Path folder) throws BackupException {
+        ThreadGuard.check();
         try {
             Files.createDirectories(folder);
             Files.createDirectories(folders.root());
@@ -96,6 +99,7 @@ public final class Backups {
      * database is closed for a moment to copy it. Fails if it reaches neither destination.
      */
     public Result create(BackupLog.Kind kind) throws BackupException {
+        ThreadGuard.check();
         try (OpenedKeys keys = session.keys()) {
             Files.createDirectories(folders.tmp());
             Path work = Files.createTempDirectory(folders.tmp(), "respaldo-");
@@ -154,7 +158,7 @@ public final class Backups {
         }
         LOG.info("Backup created");
         return new Result(folderFile, localFile, chosen.isPresent() && folderFile.isEmpty(),
-                digest.size());
+                digest.size(), missing);
     }
 
     /** Publishes and verifies what was published. A failure is recorded and leaves no file. */

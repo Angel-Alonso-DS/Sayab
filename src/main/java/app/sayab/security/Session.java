@@ -1,5 +1,6 @@
 package app.sayab.security;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.clinic.Clinic;
 import app.sayab.clinic.Profile;
@@ -46,6 +47,7 @@ public final class Session implements AutoCloseable {
 
     /** The keys of this installation, for a backup. The caller closes them. */
     public OpenedKeys keys() {
+        ThreadGuard.check();
         requireOpen();
         return Access.guarded(() -> new OpenedKeys(keys.current(dataKey), dataKey));
     }
@@ -89,6 +91,7 @@ public final class Session implements AutoCloseable {
      * @throws AccessException.WrongCredentials or {@link AccessException.Wait}
      */
     public void verifyPassword(char[] password) {
+        ThreadGuard.check();
         requireOpen();
         Access.guarded(() -> {
             unlock(password);
@@ -99,6 +102,7 @@ public final class Session implements AutoCloseable {
 
     /** Wraps the data key again; the database is not encrypted again (design §3). */
     public void changePassword(char[] current, char[] newPassword) {
+        ThreadGuard.check();
         requireOpen();
         Access.guarded(() -> {
             KeyFile.Content content = unlock(current);
@@ -194,6 +198,7 @@ public final class Session implements AutoCloseable {
 
     @Override
     public void close() {
+        ThreadGuard.check();
         if (closed) {
             return;
         }

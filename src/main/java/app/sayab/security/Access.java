@@ -1,5 +1,6 @@
 package app.sayab.security;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.clinic.Clinic;
 import app.sayab.clinic.ClinicException;
@@ -43,16 +44,19 @@ public final class Access {
 
     /** Whether the first start has been completed. */
     public boolean installed() {
+        ThreadGuard.check();
         return Files.exists(directory.resolve(Database.FILE_NAME));
     }
 
     /** To show it already written at login; empty before the first start. */
     public Optional<String> username() {
+        ThreadGuard.check();
         return installed() ? Optional.of(guarded(keys::username)) : Optional.empty();
     }
 
     /** How long until another attempt is evaluated. */
     public Duration retryAfter() {
+        ThreadGuard.check();
         return guarded(attempts::remaining);
     }
 
@@ -98,6 +102,7 @@ public final class Access {
 
         /** Creates the data key, the key file and the database, and logs in. */
         public Session commit() {
+            ThreadGuard.check();
             requireUnused();
             requireNotInstalled();
             byte[] dataKey = Crypto.random(Crypto.KEY_LENGTH);
@@ -154,7 +159,20 @@ public final class Access {
         }
     }
 
+    /** Why a password would not be accepted, to explain it while it is typed. */
+    public static Optional<String> passwordProblem(char[] password, String username,
+            String doctorName) {
+        try {
+            PasswordPolicy.check(password, username == null ? "" : username.strip(),
+                    doctorName == null ? "" : doctorName);
+            return Optional.empty();
+        } catch (AccessException.NotAccepted e) {
+            return Optional.of(e.getMessage());
+        }
+    }
+
     public Session login(String username, char[] password) {
+        ThreadGuard.check();
         requireInstalled();
         return guarded(() -> {
             attempts.requireNoWait();
@@ -178,6 +196,7 @@ public final class Access {
 
     /** Sets a new password with the recovery code, and logs in (RQ-33). */
     public Session recover(char[] code, char[] newPassword) {
+        ThreadGuard.check();
         requireInstalled();
         return guarded(() -> {
             attempts.requireNoWait();

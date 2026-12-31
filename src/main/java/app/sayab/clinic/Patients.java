@@ -231,6 +231,14 @@ public final class Patients {
         });
     }
 
+    /**
+     * The patients with the same name and phone as these data, to warn before saving them
+     * (RQ-06).
+     */
+    public List<Long> possibleDuplicates(Data data) {
+        return store.read(() -> duplicates(0, data));
+    }
+
     /** Returns the patient to the state it had before being archived (D-025). */
     public void unarchive(long id) {
         store.transaction(() -> {

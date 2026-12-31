@@ -1,5 +1,6 @@
 package app.sayab.clinic;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.db.Database;
 import java.io.IOException;
@@ -68,6 +69,7 @@ final class Store {
 
     /** Runs work on the database file with the connection closed; nothing else runs meanwhile. */
     synchronized void whileClosed(byte[] key, Database.FileWork work) throws IOException {
+        ThreadGuard.check();
         if (inTransaction) {
             throw new IllegalStateException("A transaction is in progress");
         }
@@ -131,6 +133,7 @@ final class Store {
 
     /** Runs the work atomically. A call made from inside another one joins it. */
     synchronized <T> T transaction(Work<T> work) {
+        ThreadGuard.check();
         if (inTransaction) {
             return read(work);
         }
@@ -157,6 +160,7 @@ final class Store {
     }
 
     synchronized <T> T read(Work<T> work) {
+        ThreadGuard.check();
         try {
             return work.run();
         } catch (SQLException e) {
