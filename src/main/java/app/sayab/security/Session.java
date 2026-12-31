@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.logging.Logger;
 
 /** An open database after logging in. Closing it wipes the data key. */
@@ -64,7 +65,8 @@ public final class Session implements AutoCloseable {
     }
 
     /**
-     * For the lock screen. A failure is logged at once and counts towards the wait.
+     * For the lock screen. An unlock is logged as an access (CA-01.4); a failure is logged at
+     * once and counts towards the wait.
      *
      * @throws AccessException.WrongCredentials or {@link AccessException.Wait}
      */
@@ -72,6 +74,7 @@ public final class Session implements AutoCloseable {
         requireOpen();
         Access.guarded(() -> {
             unlock(password);
+            clinic.account().access(List.of());
             return null;
         });
     }

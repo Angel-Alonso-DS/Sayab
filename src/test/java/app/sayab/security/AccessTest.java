@@ -80,6 +80,18 @@ class AccessTest extends AccessTestBase {
         assertEquals(wrongPassword, wrongUser);
     }
 
+    /** CA-01.4: unlocking the screen is an access; checking it for another operation is not. */
+    @Test
+    void p303UnlockingTheScreenIsLoggedAsAnAccess() throws Exception {
+        try (Session session = login(PASSWORD)) {
+            session.verifyPassword(PASSWORD.toCharArray());
+            assertEquals(List.of("acceso|", "acceso|", "acceso|"), actions());
+
+            session.prepareRecoveryCode(PASSWORD.toCharArray()).close();
+            assertEquals(3, actions().size());
+        }
+    }
+
     @Test
     void p304RecoveryWithTheCodeAsTyped() throws Exception {
         String typed = " " + code.toLowerCase().replace("-", " ")

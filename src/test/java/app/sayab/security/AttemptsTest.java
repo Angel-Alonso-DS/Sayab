@@ -83,17 +83,17 @@ class AttemptsTest extends AccessTestBase {
             for (int i = 0; i < 5; i++) {
                 assertThrows(AccessException.WrongCredentials.class,
                         () -> session.verifyPassword("frase equivocada".toCharArray()));
-                assertEquals(i + 3, actions().size());
+                assertEquals(i + 4, actions().size());
             }
             assertThrows(AccessException.Wait.class,
                     () -> session.verifyPassword(PASSWORD.toCharArray()));
             clock.advance(Duration.ofSeconds(30));
             session.verifyPassword(PASSWORD.toCharArray());
         }
-        // Already logged: the next login adds only the access.
+        // The failures are already logged: the next login adds only the access.
         login(PASSWORD).close();
         assertEquals(5, actions().stream().filter("acceso_fallido|"::equals).count());
-        assertEquals(8, actions().size());
+        assertEquals(10, actions().size());
     }
 
     @Test

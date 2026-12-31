@@ -5,7 +5,7 @@
 
 ## Resultado
 
-`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **146 pruebas, 0 fallos, 0 omitidas**. Solo en NixOS; Windows está pendiente (P3-13).
+`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **147 pruebas, 0 fallos, 0 omitidas**. Solo en NixOS; Windows está pendiente (P3-13).
 
 ## Etapa 0 (P3-01)
 
@@ -23,7 +23,7 @@ La comprobación de tiempos se hizo con un programa temporal que no está en el 
 |---|---|---|
 | P3-01 | Cumplido | Sección anterior |
 | P3-02 | Cumplido | `AccessTest.p302*` |
-| P3-03 | Cumplido | `AccessTest.p303*` |
+| P3-03 | Cumplido | `AccessTest.p303*` (incluye el `acceso` al desbloquear la pantalla, CA-01.4) |
 | P3-04 | Cumplido | `AccessTest.p304*` |
 | P3-05 | Cumplido (redacción de D-032) | `AccessTest.p305*` |
 | P3-06 | Cumplido | `AccessTest.p306RegeneratingTheCode` |
@@ -105,20 +105,21 @@ El mismo contenedor de P0; el ZIP incluye además `sayab.keys`. La contraseña d
 - La lista de contraseñas comunes es corta y propia.
 - Los respaldos anteriores a P3 no incluyen `sayab.keys` y ya no se restauran; las bases v3 cifradas con contraseña no se adoptan. No hay datos reales en ninguno.
 
-## Supuestos a confirmar
+## Decisiones confirmadas tras la implementación
 
 1. El primer arranque registra un `acceso`.
-2. Desbloquear con éxito la pantalla no registra `acceso`; los fallos sí.
+2. Desbloquear con éxito la pantalla registra un `acceso` (CA-01.4). Comprobar la contraseña para cambiarla o para regenerar el código no lo registra.
 3. El usuario no distingue mayúsculas; en la política, la comparación con usuario, nombre y lista tampoco distingue acentos.
 4. El código de recuperación sigue válido después de usarlo, hasta que se regenere.
-5. No hay operación para cambiar el nombre de usuario (RQ-30 no lo pide).
+
+No hay operación para cambiar el nombre de usuario: RQ-30 no la pide.
 
 ## Pasos para P3-13 (usuario)
 
-1. `sh .git/p3_commits.sh` (commits firmados).
+1. Commits firmados.
 2. `git push -u origin hito/p3-claves-acceso`.
 3. En GitHub → Actions, comprobar que «windows-test» termina en verde en esa rama.
 
 ## Pendiente
 
-Interfaz y temporizador de bloqueo · respaldo v2 con la clave de respaldos (C5), que además resuelve el respaldo automático sin pedir la contraseña · cifrado de documentos (P5) · rotación de la clave de datos (después del MVP).
+Interfaz y temporizador de bloqueo; tras usar el código de recuperación, la interfaz sugerirá generar uno nuevo (hito de interfaz) · respaldo v2 con la clave de respaldos (C5), que además resuelve el respaldo automático sin pedir la contraseña · cifrado de documentos (P5) · rotación de la clave de datos (después del MVP).
