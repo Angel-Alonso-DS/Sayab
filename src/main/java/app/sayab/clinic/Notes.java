@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -89,9 +89,9 @@ public final class Notes {
 
     /** A stored note. {@code vitals} is null if none were recorded. */
     public record Note(long id, long patientId, Long appointmentId, Type type, State state,
-            Content content, Vitals vitals, LocalDateTime createdAt, LocalDateTime closedAt,
-            String signerName, String signerLicence, String hash, LocalDateTime discardedAt,
-            LocalDateTime annulledAt, String annulmentReason) {
+            Content content, Vitals vitals, Instant createdAt, Instant closedAt,
+            String signerName, String signerLicence, String hash, Instant discardedAt,
+            Instant annulledAt, String annulmentReason) {
 
         @Override
         public String toString() {
@@ -101,8 +101,8 @@ public final class Notes {
 
     /** A stored addendum of a closed note. */
     public record Addendum(long id, long noteId, State state, String content,
-            LocalDateTime createdAt, LocalDateTime closedAt, String signerName,
-            String signerLicence, String hash, LocalDateTime discardedAt) {
+            Instant createdAt, Instant closedAt, String signerName,
+            String signerLicence, String hash, Instant discardedAt) {
 
         @Override
         public String toString() {
@@ -114,7 +114,7 @@ public final class Notes {
 
     /** A draft waiting to be closed (RQ-11). {@code noteId} is that of the note it belongs to. */
     public record Pending(Kind kind, long id, long noteId, long patientId,
-            LocalDateTime createdAt) {
+            Instant createdAt) {
     }
 
     private final Store store;

@@ -2,8 +2,8 @@ package app.sayab.clinic;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -80,8 +80,8 @@ public final class History {
     }
 
     /** A stored row. The times are UTC; the last two are null while it is not withdrawn. */
-    public record Entry<T>(long id, T value, Long replacesId, LocalDateTime createdAt,
-            LocalDateTime withdrawnAt, String withdrawalReason) {
+    public record Entry<T>(long id, T value, Long replacesId, Instant createdAt,
+            Instant withdrawnAt, String withdrawalReason) {
 
         @Override
         public String toString() {
@@ -89,7 +89,7 @@ public final class History {
         }
     }
 
-    public record Snapshot(long id, Gynecology value, LocalDateTime createdAt) {
+    public record Snapshot(long id, Gynecology value, Instant createdAt) {
 
         @Override
         public String toString() {

@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.text.Normalizer;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -95,8 +96,10 @@ final class Store {
         return LocalDate.now(clock);
     }
 
-    static LocalDateTime stamp(String value) {
-        return value == null ? null : LocalDateTime.parse(value, STAMP);
+    /** A record timestamp, stored in UTC. */
+    static Instant stamp(String value) {
+        return value == null ? null
+                : LocalDateTime.parse(value, STAMP).toInstant(ZoneOffset.UTC);
     }
 
     /** Runs the work atomically. A call made from inside another one joins it. */

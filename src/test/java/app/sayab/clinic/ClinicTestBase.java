@@ -26,7 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 abstract class ClinicTestBase {
 
     static final LocalDate TODAY = LocalDate.of(2026, 3, 11);
-    static final LocalDateTime STAMP = LocalDateTime.of(2026, 3, 11, 16, 0);
+    static final Instant STAMP = Instant.parse("2026-03-11T16:00:00Z");
     static final Clock CLOCK = Clock.fixed(
             Instant.parse("2026-03-11T16:00:00Z"), ZoneOffset.ofHours(-6));
 
