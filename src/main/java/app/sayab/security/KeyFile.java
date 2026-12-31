@@ -236,6 +236,40 @@ final class KeyFile {
         return null;
     }
 
+    /**
+     * The data key of the content of a key file, or null if the secret does not open it.
+     *
+     * @throws AccessException.KeyFileDamaged if it is not intact and authentic
+     */
+    static byte[] open(byte[] bytes, int type, char[] secret) {
+        Candidate candidate = Candidate.parse(bytes);
+        if (candidate == null) {
+            throw new AccessException.KeyFileDamaged();
+        }
+        byte[] dataKey = (type == PASSWORD ? candidate.content().password()
+                : candidate.content().recovery()).open(secret);
+        if (dataKey != null && !candidate.authentic(dataKey)) {
+            Arrays.fill(dataKey, (byte) 0);
+            throw new AccessException.KeyFileDamaged();
+        }
+        return dataKey;
+    }
+
+    static boolean authentic(byte[] bytes, byte[] dataKey) {
+        Candidate candidate = Candidate.parse(bytes);
+        return candidate != null && candidate.authentic(dataKey);
+    }
+
+    /** The content of the newest copy that belongs to the data key. */
+    byte[] current(byte[] dataKey) throws IOException {
+        for (Candidate candidate : candidates()) {
+            if (candidate.authentic(dataKey)) {
+                return candidate.bytes();
+            }
+        }
+        throw new AccessException.KeyFileDamaged();
+    }
+
     /** Intact copies, the newest first, without repetitions. */
     private List<Candidate> candidates() throws IOException {
         List<Candidate> candidates = new ArrayList<>();

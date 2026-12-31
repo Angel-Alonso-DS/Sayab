@@ -2,6 +2,7 @@ package app.sayab.clinic;
 
 import app.sayab.AppLog;
 import app.sayab.db.Database;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -46,16 +47,38 @@ final class Store {
     private static final Pattern MARKS = Pattern.compile("\\p{Mn}+");
     private static final Pattern SPACES = Pattern.compile("\\s+");
 
-    private final Connection connection;
+    private final Database database;
     private final Clock clock;
     private boolean inTransaction;
 
     Store(Database database, Clock clock) {
-        this.connection = database.connection();
+        this.database = database;
         this.clock = clock;
         try {
-            register("sayab_fold", Store::fold);
-            register("sayab_digits", Store::digits);
+            registerFunctions();
+        } catch (SQLException e) {
+            throw translate(e);
+        }
+    }
+
+    private void registerFunctions() throws SQLException {
+        register("sayab_fold", Store::fold);
+        register("sayab_digits", Store::digits);
+    }
+
+    /** Runs work on the database file with the connection closed; nothing else runs meanwhile. */
+    synchronized void whileClosed(byte[] key, Database.FileWork work) throws IOException {
+        if (inTransaction) {
+            throw new IllegalStateException("A transaction is in progress");
+        }
+        try {
+            try {
+                database.whileClosed(key, work);
+            } finally {
+                if (!database.connection().isClosed()) {
+                    registerFunctions();
+                }
+            }
         } catch (SQLException e) {
             throw translate(e);
         }
@@ -78,7 +101,7 @@ final class Store {
     // Only used in queries, never in the schema, so other tools can still open the database.
     private void register(String name, java.util.function.UnaryOperator<String> function)
             throws SQLException {
-        Function.create(connection, name, new Function() {
+        Function.create(database.connection(), name, new Function() {
             @Override
             protected void xFunc() throws SQLException {
                 result(function.apply(value_text(0)));
@@ -112,6 +135,7 @@ final class Store {
             return read(work);
         }
         try {
+            Connection connection = database.connection();
             connection.setAutoCommit(false);
             inTransaction = true;
             boolean committed = false;
@@ -149,7 +173,7 @@ final class Store {
     /** Inserts a row and returns its identifier. */
     long insert(String sql, Object... values) throws SQLException {
         update(sql, values);
-        try (Statement statement = connection.createStatement();
+        try (Statement statement = database.connection().createStatement();
                 ResultSet result = statement.executeQuery("SELECT last_insert_rowid()")) {
             result.next();
             return result.getLong(1);
@@ -177,7 +201,7 @@ final class Store {
     }
 
     private PreparedStatement prepare(String sql, Object... values) throws SQLException {
-        PreparedStatement statement = connection.prepareStatement(sql);
+        PreparedStatement statement = database.connection().prepareStatement(sql);
         for (int i = 0; i < values.length; i++) {
             Object value = values[i];
             statement.setObject(i + 1,
@@ -198,6 +222,11 @@ final class Store {
     /** A row of the audit log about no record in particular, as of {@code when}. */
     void audit(String action, Instant when) throws SQLException {
         log(action, null, null, null, stamp(when));
+    }
+
+    /** A row about a record that may have no identifier. */
+    void auditRecord(String action, String entity, Long id) throws SQLException {
+        log(action, entity, id, null, now());
     }
 
     private void log(String action, String entity, Long id, String field, String date)

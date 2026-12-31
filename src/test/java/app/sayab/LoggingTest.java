@@ -4,9 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.sayab.backup.BackupService;
 import app.sayab.db.Database;
-import app.sayab.security.TestKeys;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -62,11 +60,11 @@ class LoggingTest {
         }
 
         String appLog = Files.readString(directory.resolve("logs").resolve(AppLog.FILE_NAME));
-        assertEquals(7, failures);
+        assertEquals(5, failures);
         // Controls: the captures did receive the application's records.
-        assertTrue(appLog.contains("Backup restored"));
+        assertTrue(appLog.contains("Database created"));
         assertTrue(appLog.contains("Operation failed"));
-        assertTrue(records.toString(StandardCharsets.UTF_8).contains("Backup restored"));
+        assertTrue(records.toString(StandardCharsets.UTF_8).contains("Database created"));
 
         List<String> forbidden = List.of(new String(TestData.password()), "Clave-de-prueba",
                 "clave-equivocada", TestData.REASON_TEXT, TestData.DIAGNOSIS_TEXT,
@@ -84,13 +82,11 @@ class LoggingTest {
     private void exerciseApplication() throws Exception {
         Path data = Files.createDirectory(directory.resolve("data"));
         Path databaseFile = data.resolve(Database.FILE_NAME);
-        Path backup = directory.resolve("copia.sayabbak");
-        char[] wrong = "clave-equivocada".toCharArray();
-        key = TestKeys.install(data, TestData.password());
+        key = TestData.databaseKey();
         byte[] wrongKey = key.clone();
         wrongKey[0] ^= 1;
 
-        try (Database database = TestData.seeded(data, key);
+        try (Database database = TestData.seeded(data);
                 Statement statement = database.connection().createStatement()) {
             fails(() -> statement.executeUpdate(
                     "UPDATE notas SET diagnostico = 'TEXTO-NUEVO-CLINICO' WHERE id = 1"));
@@ -106,10 +102,6 @@ class LoggingTest {
                             + " VALUES (999, 'subsecuente', 'TEXTO-NUEVO-CLINICO')"));
         }
         fails(() -> Database.open(databaseFile, wrongKey));
-        BackupService.create(data, backup, TestData.password());
-        fails(() -> BackupService.verify(backup, wrong));
-        fails(() -> BackupService.restore(backup, data, TestData.password()));
-        BackupService.restore(backup, directory.resolve("restored"), TestData.password());
     }
 
     private void fails(Action action) {

@@ -1,6 +1,6 @@
 package app.sayab;
 
-import app.sayab.backup.BackupService;
+import app.sayab.backup.DataFolders;
 import app.sayab.db.Database;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +27,7 @@ public final class TestData {
     public static final LocalDate TODAY = LocalDate.of(2026, 12, 23);
 
     public static final String DOCUMENT_PATH =
-            BackupService.DOCUMENTS_DIRECTORY + "/documento-prueba.pdf";
+            DataFolders.DOCUMENTS + "/documento-prueba.pdf";
     public static final String REASON_TEXT = "MOTIVO-CLINICO-DE-PRUEBA";
     public static final String DIAGNOSIS_TEXT = "DIAGNOSTICO-CLINICO-DE-PRUEBA";
 
