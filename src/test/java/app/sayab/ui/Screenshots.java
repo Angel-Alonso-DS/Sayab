@@ -1,0 +1,130 @@
+package app.sayab.ui;
+
+import app.sayab.ui.common.WindowFit;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Comparator;
+import java.util.stream.Stream;
+import javafx.embed.swing.SwingFXUtils;
+import javax.imageio.ImageIO;
+
+/** Renders every screen to PNG files, with made-up data and without a screen. */
+public final class Screenshots {
+
+    private final Path output;
+    private final UiDriver ui;
+    private final String size;
+
+    private Screenshots(Path output, UiDriver ui, String size) {
+        this.output = output;
+        this.ui = ui;
+        this.size = size;
+    }
+
+    public static void main(String[] args) {
+        // Always ends the process: the JavaFX thread would keep a failed run waiting.
+        int status = 1;
+        try {
+            render(Files.createDirectories(Path.of(args[0])));
+            status = 0;
+        } catch (Throwable e) {
+            e.printStackTrace();
+        } finally {
+            System.exit(status);
+        }
+    }
+
+    private static void render(Path output) throws IOException {
+        if (!UiDriver.startToolkit()) {
+            throw new IllegalStateException("JavaFX did not start");
+        }
+        for (int[] window : new int[][] {{1280, 832}, {1280, 672}}) {
+            try (UiDriver ui = new UiDriver(workspace(), window[0], window[1])) {
+                new Screenshots(output, ui, window[0] + "x" + window[1]).walk();
+            }
+        }
+        try (UiDriver ui = new UiDriver(workspace(),
+                new WindowFit(true, 1280, 672), true)) {
+            new Screenshots(output, ui, "1280x672").shot("00-prototipo");
+        }
+    }
+
+    // Relative, so that no path of this computer ends up in a picture.
+    private static Path workspace() throws IOException {
+        Path temporary = Path.of("build", "capturas");
+        if (Files.exists(temporary)) {
+            delete(temporary);
+        }
+        return Files.createDirectories(temporary);
+    }
+
+    private void shot(String name) throws IOException {
+        ui.settle();
+        BufferedImage image = UiDriver.fx(() -> SwingFXUtils.fromFXImage(
+                ui.shell.scene().snapshot(null), null));
+        ImageIO.write(image, "png", output.resolve(name + "-" + size + ".png").toFile());
+    }
+
+    private void walk() throws IOException {
+        shot("01-primer-arranque");
+        ui.click("Restaurar un respaldo");
+        shot("01b-restaurar");
+        ui.click("Atrás");
+        ui.click("Empezar desde cero");
+        shot("02-datos-de-la-medica");
+        ui.click("Atrás");
+        String code = ui.firstStartUpToCode("usuaria", "frase de prueba uno");
+        shot("03-codigo-de-recuperacion");
+        ui.confirmCode(code);
+        shot("04-carpeta-de-respaldo");
+        ui.click("Usar esta carpeta");
+        ui.fillWithMadeUpData();
+        long patient = ui.patientId("Ejemplo");
+        long appointment = ui.appointmentId(4);
+
+        ui.click("Inicio");
+        shot("05-inicio");
+        ui.click("Pacientes");
+        shot("06-pacientes");
+        ui.click("Registrar paciente");
+        shot("07-registrar-paciente");
+        ui.run(() -> ui.shell.main().showRecord(patient));
+        shot("08-resumen-del-paciente");
+        ui.click("Agenda");
+        shot("09-agenda-semana");
+        ui.choose("Día");
+        shot("09b-agenda-dia");
+        ui.choose("Semana");
+        ui.run(() -> ui.shell.main().showDetail(appointment));
+        shot("10-detalle-de-cita");
+        ui.click("Cerrar");
+        ui.run(() -> ui.shell.main().showSchedule(ui.clock.instant()
+                .atZone(ui.clock.getZone()).toLocalDateTime()));
+        shot("11-agendar");
+        ui.click("Cancelar");
+        ui.clock.advance(Duration.ofMinutes(11));
+        ui.run(() -> ui.shell.controller().tick());
+        shot("12-bloqueo");
+        ui.type(0, "frase de prueba uno");
+        ui.click("Desbloquear");
+        // A backup folder that stopped being one, to show the warning on closing.
+        Path folder = ui.folders.suggestedBackupFolder().orElseThrow();
+        delete(folder);
+        Files.writeString(folder, "not a folder");
+        ui.click("Cerrar sesión");
+        shot("12b-cierre-con-problema");
+        ui.click("Cerrar de todos modos");
+        shot("13-inicio-de-sesion");
+        ui.click("¿Olvidó su contraseña?");
+        shot("14-recuperar-acceso");
+    }
+
+    private static void delete(Path directory) throws IOException {
+        try (Stream<Path> files = Files.walk(directory)) {
+            files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+        }
+    }
+}

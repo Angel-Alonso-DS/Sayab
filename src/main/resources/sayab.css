@@ -1,0 +1,90 @@
+/* Palette and shapes of docs/GUIA_VISUAL.md, with the contrast adjustments of U-UI-2. */
+.root {
+    -sayab-fondo: #FFF9EA;
+    -sayab-superficie: #FFFFFF;
+    -sayab-texto: #22232A;
+    -sayab-texto-secundario: #35373F;
+    -sayab-primario: #243B8F;
+    -sayab-primario-texto: #FFFFFF;
+    -sayab-borde: #B6B1AA;
+    -sayab-acento: #24718F;
+
+    -sayab-cita-pendiente-fondo: #24718F;
+    -sayab-cita-pendiente-texto: #FFFFFF;
+    -sayab-cita-realizada-fondo: #2E7A1E;
+    -sayab-cita-realizada-texto: #FFFFFF;
+    -sayab-cita-cancelada-fondo: #E9E4DA;
+    -sayab-cita-cancelada-texto: #22232A;
+    -sayab-cita-ausente-fondo: #B6B1AA;
+    -sayab-cita-ausente-texto: #22232A;
+
+    -sayab-estado-pendiente: #7A6418;
+    -sayab-estado-realizada: #2E7A1E;
+    -sayab-estado-cancelada: #5A5C66;
+    -sayab-estado-ausente: #22232A;
+
+    -color-bg-default: -sayab-fondo;
+    -color-fg-default: -sayab-texto;
+    -color-accent-emphasis: -sayab-primario;
+    -color-accent-fg: -sayab-primario;
+    -color-border-default: -sayab-borde;
+    -fx-background-color: -sayab-fondo;
+    -fx-font-size: 14px;
+}
+
+.text-field, .password-field, .combo-box, .date-picker, .button, .toggle-button, .table-view {
+    -fx-background-radius: 13px;
+    -fx-border-radius: 13px;
+}
+.text-field, .password-field, .table-view { -fx-border-color: -sayab-borde; -fx-border-width: 2px; }
+.button { -fx-padding: 6px 16px; }
+.radio-button, .check-box { -fx-background-color: transparent; }
+.button.primario {
+    -fx-background-color: -sayab-primario;
+    -fx-text-fill: -sayab-primario-texto;
+    -fx-effect: innershadow(one-pass-box, rgba(0,0,0,0.35), 2, 0, 0, -2);
+}
+
+.menu { -fx-background-color: -sayab-superficie; -fx-border-color: -sayab-borde; -fx-border-width: 0 2px 0 0; -fx-padding: 20px 12px; -fx-pref-width: 260px; }
+.menu .button { -fx-background-color: transparent; -fx-alignment: center-left; -fx-max-width: 10000px; }
+.menu .button.activo { -fx-background-color: -sayab-primario; -fx-text-fill: -sayab-primario-texto; }
+.marca { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; -fx-padding: 0 0 20px 8px; }
+.encabezado { -fx-padding: 14px 24px; -fx-alignment: center-left; }
+.titulo { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; }
+.subtitulo { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; }
+.secundario { -fx-text-fill: -sayab-texto-secundario; }
+.contenido { -fx-padding: 0 24px 20px 24px; }
+.tarjeta {
+    -fx-background-color: -sayab-superficie;
+    -fx-background-radius: 23px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 23px;
+    -fx-padding: 20px;
+}
+.error { -fx-text-fill: #9B1C1C; -fx-font-weight: bold; }
+.aviso { -fx-background-color: #FCEFC7; -fx-padding: 8px 16px; -fx-background-radius: 13px; -fx-alignment: center-left; }
+.franja-prototipo { -fx-background-color: #9B1C1C; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-padding: 4px; -fx-alignment: center; }
+.velo { -fx-background-color: rgba(34,35,42,0.45); }
+.codigo { -fx-font-family: "monospace"; -fx-font-size: 22px; -fx-font-weight: bold; }
+
+.rejilla { -fx-background-color: -sayab-superficie; }
+.linea { -fx-stroke: -sayab-borde; }
+.hueco-hora { -fx-fill: -sayab-texto-secundario; }
+.cita { -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-padding: 2px 6px; -fx-cursor: hand; }
+.cita-pendiente { -fx-background-color: -sayab-cita-pendiente-fondo; }
+.cita-pendiente .texto-cita { -fx-fill: -sayab-cita-pendiente-texto; }
+.cita-realizada { -fx-background-color: -sayab-cita-realizada-fondo; }
+.cita-realizada .texto-cita { -fx-fill: -sayab-cita-realizada-texto; }
+.cita-cancelada { -fx-background-color: -sayab-cita-cancelada-fondo; -fx-border-color: -sayab-borde; -fx-border-width: 2px; -fx-border-style: segments(6, 4); }
+.cita-cancelada .texto-cita { -fx-fill: -sayab-cita-cancelada-texto; -fx-strikethrough: true; }
+.cita-estrecha { -fx-padding: 0; -fx-alignment: center; }
+.cita-estrecha .texto-cita { -fx-font-size: 10px; }
+.cita-ausente { -fx-background-color: -sayab-cita-ausente-fondo; }
+.cita-ausente .texto-cita { -fx-fill: -sayab-cita-ausente-texto; }
+.icono-ausente { -fx-stroke: -sayab-cita-ausente-texto; -fx-stroke-width: 2px; -fx-fill: transparent; }
+
+.estado-pendiente { -fx-fill: -sayab-estado-pendiente; }
+.estado-realizada { -fx-fill: -sayab-estado-realizada; }
+.estado-cancelada { -fx-fill: -sayab-estado-cancelada; -fx-strikethrough: true; }
+.estado-ausente { -fx-fill: -sayab-estado-ausente; }

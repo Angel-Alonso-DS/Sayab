@@ -1,0 +1,331 @@
+package app.sayab.ui;
+
+import app.sayab.TestData;
+import app.sayab.ThreadGuard;
+import app.sayab.backup.DataFolders;
+import app.sayab.ui.common.Theme;
+import app.sayab.ui.common.WindowFit;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.control.Labeled;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.text.Text;
+import javafx.stage.Stage;
+
+/**
+ * Drives the real window, on a JavaFX without a screen: the same shell, views and worker as the
+ * application, with made-up data under a folder of its own.
+ */
+final class UiDriver implements AutoCloseable {
+
+    final TestClock clock = new TestClock();
+    final DataFolders folders;
+    final List<Throwable> uncaught = new ArrayList<>();
+    Shell shell;
+    private Worker worker;
+    private AppContext context;
+
+    /** False where there is no screen to start JavaFX on. */
+    static boolean startToolkit() {
+        try {
+            CountDownLatch started = new CountDownLatch(1);
+            Platform.startup(started::countDown);
+            Platform.setImplicitExit(false);
+            return started.await(30, TimeUnit.SECONDS);
+        } catch (IllegalStateException alreadyStarted) {
+            return true;
+        } catch (UnsupportedOperationException noScreen) {
+            return false;
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    UiDriver(Path temporary, double width, double height) {
+        this(temporary, new WindowFit(true, width, height), false);
+    }
+
+    UiDriver(Path temporary, WindowFit fit, boolean prototype) {
+        this.folders = ModelTestBase.foldersAt(temporary.resolve("sayab"),
+                temporary.resolve("Sayab Respaldos"));
+        fx(() -> {
+            Thread.currentThread().setUncaughtExceptionHandler(
+                    (thread, error) -> uncaught.add(error));
+            ThreadGuard.forbid(Platform::isFxApplicationThread);
+            Theme.apply();
+            worker = new Worker(Platform::runLater);
+            context = new AppContext(worker, folders, clock);
+            shell = new Shell(new Stage(), context, prototype, fit);
+            shell.show();
+            shell.begin();
+            return null;
+        });
+        settle();
+    }
+
+    static <T> T fx(Callable<T> task) {
+        FutureTask<T> future = new FutureTask<>(task);
+        Platform.runLater(future);
+        try {
+            return future.get(60, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    void run(Runnable action) {
+        fx(() -> {
+            action.run();
+            return null;
+        });
+        settle();
+    }
+
+    /** Until the worker is idle and the scene has been laid out. */
+    void settle() {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        int quiet = 0;
+        while (quiet < 3) {
+            boolean busy = fx(() -> {
+                shell.scene().getRoot().applyCss();
+                shell.scene().getRoot().layout();
+                return worker.busy();
+            });
+            quiet = busy ? 0 : quiet + 1;
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("The worker did not finish");
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    <T> T onWorker(Callable<T> task) {
+        var result = new FutureTask<>(task);
+        fx(() -> {
+            worker.run(() -> {
+                result.run();
+                return null;
+            }, ignored -> { }, error -> { });
+            return null;
+        });
+        try {
+            T value = result.get(60, TimeUnit.SECONDS);
+            settle();
+            return value;
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void collect(Node node, List<Node> into) {
+        if (!node.isVisible()) {
+            return;
+        }
+        into.add(node);
+        if (node instanceof Parent parent) {
+            parent.getChildrenUnmodifiable().forEach(child -> collect(child, into));
+        }
+    }
+
+    private List<Node> nodes() {
+        List<Node> nodes = new ArrayList<>();
+        collect(shell.scene().getRoot(), nodes);
+        return nodes;
+    }
+
+    /** Everything written on the window. */
+    String text() {
+        return fx(() -> {
+            StringBuilder text = new StringBuilder();
+            for (Node node : nodes()) {
+                switch (node) {
+                    case Text shown -> text.append(shown.getText()).append('\n');
+                    case Labeled labeled -> text.append(labeled.getText()).append('\n');
+                    case TextInputControl input -> text.append(input.getText()).append('\n');
+                    default -> { }
+                }
+            }
+            return text.toString();
+        });
+    }
+
+    void click(String button) {
+        fx(() -> {
+            nodes().stream()
+                    .filter(node -> node instanceof Button b && button.equals(b.getText()))
+                    .map(Button.class::cast)
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No button " + button))
+                    .fire();
+            return null;
+        });
+        settle();
+    }
+
+    void choose(String option) {
+        fx(() -> {
+            nodes().stream()
+                    .filter(node -> node instanceof javafx.scene.control.RadioButton r
+                            && option.equals(r.getText()))
+                    .map(javafx.scene.control.RadioButton.class::cast)
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No option " + option))
+                    .fire();
+            return null;
+        });
+        settle();
+    }
+
+    /** A click at a point of the first node with that style class, in its own coordinates. */
+    void clickOn(String styleClass, int index, double x, double y) {
+        fx(() -> {
+            Node node = nodes().stream()
+                    .filter(one -> one.getStyleClass().contains(styleClass))
+                    .skip(index)
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No " + styleClass));
+            var at = node.localToScene(x, y);
+            node.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, at.getX(), at.getY(), 0, 0,
+                    MouseButton.PRIMARY, 1, false, false, false, false, false, false, false,
+                    false, false, true, null));
+            return null;
+        });
+        settle();
+    }
+
+    /** Whether any node with that style class reacts to dragging. */
+    boolean draggable(String styleClass) {
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains(styleClass))
+                .anyMatch(node -> node.getOnMouseDragged() != null
+                        || node.getOnDragDetected() != null));
+    }
+
+    /** Writes in the n-th text box of the window, from 0. */
+    void type(int box, String value) {
+        fx(() -> {
+            nodes().stream()
+                    .filter(TextInputControl.class::isInstance)
+                    .map(TextInputControl.class::cast)
+                    .skip(box)
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No text box " + box))
+                    .setText(value);
+            return null;
+        });
+        settle();
+    }
+
+    SessionController.State state() {
+        return fx(() -> shell.controller().state());
+    }
+
+    /** The first start, up to the screen with the recovery code. */
+    String firstStartUpToCode(String username, String password) {
+        click("Empezar desde cero");
+        type(0, TestData.DOCTOR_NAME);
+        type(1, TestData.DOCTOR_LICENCE);
+        click("Continuar");
+        type(0, username);
+        type(1, password);
+        type(2, password);
+        click("Continuar");
+        return text().lines()
+                .filter(line -> line.matches("([0-9A-Z]{5}-){4}[0-9A-Z]{5}"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No code on screen"));
+    }
+
+    void confirmCode(String code) {
+        String[] groups = code.split("-");
+        String screen = text();
+        int box = 0;
+        for (var match : java.util.regex.Pattern.compile("Escriba el grupo (\\d)")
+                .matcher(screen).results().map(found -> found.group(1)).distinct().toList()) {
+            type(box++, groups[Integer.parseInt(match) - 1]);
+        }
+        click("Confirmar");
+    }
+
+    /** Patients and appointments around the date of the test clock, all made up. */
+    void fillWithMadeUpData() {
+        onWorker(() -> {
+            var patients = context.clinic().patients();
+            var appointments = context.clinic().appointments();
+            String[] surnames = {"Ejemplo", "Ficticia", "Muestra", "Prueba", "Demostración",
+                "Simulada", "Ensayo", "Modelo", "Borrador", "Supuesta", "Inventada", "Patrón"};
+            List<Long> ids = new ArrayList<>();
+            for (int i = 0; i < surnames.length; i++) {
+                ids.add(patients.create(new app.sayab.clinic.Patients.Data("Paciente",
+                        surnames[i], "Prueba", app.sayab.clinic.Patients.Sex.F,
+                        java.time.LocalDate.of(1960 + i * 3, i + 1, i + 3),
+                        app.sayab.clinic.Patients.BloodGroup.UNKNOWN,
+                        "555-000-%04d".formatted(i + 1), null, null,
+                        "Calle Ficticia " + (i + 1))).id());
+            }
+            LocalDateTime monday = TestData.TODAY.minusDays(2).atStartOfDay();
+            appointments.schedule(ids.get(0), monday.withHour(9));
+            appointments.schedule(ids.get(1), monday.plusDays(1).withHour(11));
+            long done = appointments.schedule(ids.get(2), monday.plusDays(2).withHour(8));
+            appointments.markDone(done);
+            long missed = appointments.schedule(ids.get(3), monday.plusDays(2).withHour(9));
+            appointments.markMissed(missed);
+            long cancelled = appointments.schedule(ids.get(4), monday.plusDays(2).withHour(10));
+            appointments.cancel(cancelled);
+            appointments.schedule(ids.get(5), monday.plusDays(2).withHour(10));
+            appointments.schedule(ids.get(6), monday.plusDays(2).withHour(12).withMinute(30));
+            appointments.schedule(ids.get(7), monday.plusDays(3).withHour(16));
+            appointments.schedule(ids.get(8), monday.plusDays(4).withHour(9).withMinute(30));
+            context.clinic().notes().start(ids.get(0));
+            return null;
+        });
+    }
+
+    long patientId(String text) {
+        return onWorker(() -> context.clinic().patients()
+                .search(text, app.sayab.clinic.Patients.Filter.ACTIVE, 0, 1)
+                .patients().getFirst().id());
+    }
+
+    long appointmentId(int index) {
+        return onWorker(() -> context.clinic().appointments().today().get(index).id());
+    }
+
+    @Override
+    public void close() {
+        fx(() -> {
+            worker.run(() -> {
+                shell.controller().abandon();
+                return null;
+            }, ignored -> { }, error -> { });
+            return null;
+        });
+        settle();
+        fx(() -> {
+            shell.scene().getWindow().hide();
+            return null;
+        });
+        worker.close();
+        fx(() -> {
+            ThreadGuard.allowAll();
+            return null;
+        });
+    }
+}

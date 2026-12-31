@@ -1,0 +1,177 @@
+package app.sayab.ui.common;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.IntStream;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableValue;
+import javafx.collections.FXCollections;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.util.StringConverter;
+
+/** The few controls the screens are made of. */
+public final class Widgets {
+
+    private Widgets() {
+    }
+
+    public static Label label(String text, String... styles) {
+        Label label = new Label(text);
+        label.setWrapText(true);
+        label.getStyleClass().addAll(styles);
+        return label;
+    }
+
+    /** Hidden while the value is empty. */
+    public static Label bound(ObservableValue<String> value, String... styles) {
+        Label label = label("", styles);
+        label.textProperty().bind(value.map(text -> text).orElse(""));
+        label.visibleProperty().bind(label.textProperty().isNotEmpty());
+        label.managedProperty().bind(label.visibleProperty());
+        return label;
+    }
+
+    public static Button button(String text, Runnable action, String... styles) {
+        Button button = new Button(text);
+        button.getStyleClass().addAll(styles);
+        button.setOnAction(event -> action.run());
+        button.setMinWidth(Button.USE_PREF_SIZE);
+        return button;
+    }
+
+    /** The main action of a screen: Enter fires it, and it waits while something runs. */
+    public static Button primary(String text, Runnable action, ObservableBooleanValue busy) {
+        Button button = button(text, action, "primario");
+        button.setDefaultButton(true);
+        button.disableProperty().bind(busy);
+        return button;
+    }
+
+    public static TextField field(StringProperty value) {
+        TextField field = new TextField();
+        field.textProperty().bindBidirectional(value);
+        return field;
+    }
+
+    public static PasswordField secret(StringProperty value) {
+        PasswordField field = new PasswordField();
+        field.textProperty().bindBidirectional(value);
+        return field;
+    }
+
+    public static VBox titled(String title, Node control) {
+        return new VBox(4, label(title, "secundario"), control);
+    }
+
+    public static VBox column(Node... children) {
+        return new VBox(12, children);
+    }
+
+    public static HBox row(Node... children) {
+        HBox row = new HBox(10, children);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    public static VBox card(Node... children) {
+        VBox card = new VBox(12, children);
+        card.getStyleClass().add("tarjeta");
+        return card;
+    }
+
+    public static ScrollPane scroll(Node content) {
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        return scroll;
+    }
+
+    /** A card in the middle of the window, for the screens without a menu. */
+    public static Node centered(double width, Node... children) {
+        VBox card = card(children);
+        card.setMaxWidth(width);
+        card.setMaxHeight(VBox.USE_PREF_SIZE);
+        VBox around = new VBox(card);
+        around.setAlignment(Pos.CENTER);
+        around.setStyle("-fx-padding: 24px;");
+        ScrollPane scroll = scroll(around);
+        scroll.setFitToHeight(true);
+        return scroll;
+    }
+
+    public static Text status(String text, String style) {
+        Text status = new Text(text);
+        status.getStyleClass().add(style);
+        return status;
+    }
+
+    public static <T> ComboBox<T> choice(List<T> values, ObjectProperty<T> value,
+            Function<T, String> text) {
+        // A copy that can be asked for the null of an empty box.
+        ComboBox<T> box = new ComboBox<>(FXCollections.observableArrayList(values));
+        box.setConverter(new StringConverter<T>() {
+            @Override
+            public String toString(T item) {
+                return item == null ? "" : text.apply(item);
+            }
+
+            @Override
+            public T fromString(String typed) {
+                return null;
+            }
+        });
+        box.valueProperty().bindBidirectional(value);
+        return box;
+    }
+
+    /** Times every 10 minutes. */
+    public static ComboBox<LocalTime> time(ObjectProperty<LocalTime> value) {
+        List<LocalTime> times = IntStream.range(0, 24 * 6)
+                .mapToObj(i -> LocalTime.MIDNIGHT.plusMinutes(10L * i))
+                .toList();
+        return choice(times, value, Formats::time);
+    }
+
+    /** Accepts a date typed as 5/3/1980. */
+    public static DatePicker date(ObjectProperty<LocalDate> value) {
+        DatePicker picker = new DatePicker();
+        picker.setConverter(new StringConverter<LocalDate>() {
+            private final DateTimeFormatter typed = DateTimeFormatter.ofPattern("d/M/yyyy");
+
+            @Override
+            public String toString(LocalDate date) {
+                return date == null ? "" : typed.format(date);
+            }
+
+            @Override
+            public LocalDate fromString(String text) {
+                try {
+                    return text == null || text.isBlank() ? null
+                            : LocalDate.parse(text.strip(), typed);
+                } catch (DateTimeParseException e) {
+                    return null;
+                }
+            }
+        });
+        picker.setPromptText("día/mes/año");
+        picker.valueProperty().bindBidirectional(value);
+        return picker;
+    }
+}

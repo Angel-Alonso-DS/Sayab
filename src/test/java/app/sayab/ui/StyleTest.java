@@ -1,0 +1,85 @@
+package app.sayab.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import app.sayab.ui.common.WindowFit;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** P6-12 and P6-13: the colours of the style sheet and the smallest window. */
+class StyleTest {
+
+    private static final Map<String, String> VARIABLES = new HashMap<>();
+    private static String css;
+
+    @BeforeAll
+    static void read() throws IOException {
+        try (InputStream in = StyleTest.class.getResourceAsStream("/sayab.css")) {
+            css = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        Matcher matcher =
+                Pattern.compile("(-sayab-[a-z-]+):\\s*(#[0-9A-Fa-f]{6});").matcher(css);
+        while (matcher.find()) {
+            VARIABLES.put(matcher.group(1), matcher.group(2));
+        }
+    }
+
+    private static double luminance(String variable) {
+        String hex = VARIABLES.get("-sayab-" + variable);
+        assertTrue(hex != null, variable);
+        double[] weights = {0.2126, 0.7152, 0.0722};
+        double total = 0;
+        for (int i = 0; i < 3; i++) {
+            double channel = Integer.parseInt(hex.substring(1 + 2 * i, 3 + 2 * i), 16) / 255.0;
+            total += weights[i] * (channel <= 0.04045 ? channel / 12.92
+                    : Math.pow((channel + 0.055) / 1.055, 2.4));
+        }
+        return total;
+    }
+
+    private static void readable(String text, String background) {
+        double one = luminance(text);
+        double other = luminance(background);
+        double ratio = (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+        assertTrue(ratio >= 4.5, text + " on " + background + ": " + ratio);
+    }
+
+    @Test
+    void p612TheTextOfTheStatesAndOfTheInterfaceIsReadable() {
+        for (String state : new String[] {"pendiente", "realizada", "cancelada", "ausente"}) {
+            readable("cita-" + state + "-texto", "cita-" + state + "-fondo");
+            readable("estado-" + state, "fondo");
+            readable("estado-" + state, "superficie");
+        }
+        readable("texto", "fondo");
+        readable("texto-secundario", "fondo");
+        readable("primario", "fondo");
+        readable("primario-texto", "primario");
+    }
+
+    @Test
+    void p612CancelledIsStruckThrough() {
+        assertTrue(Pattern.compile("\\.cita-cancelada \\.texto-cita \\{[^}]*"
+                + "-fx-strikethrough: true").matcher(css).find());
+        assertTrue(Pattern.compile("\\.estado-cancelada \\{[^}]*-fx-strikethrough: true")
+                .matcher(css).find());
+    }
+
+    @Test
+    void p613TheSmallestWindowIs1200By640OfUsableScreen() {
+        assertEquals(new WindowFit(true, 1280, 832), WindowFit.of(1920, 1040));
+        // 1920 x 1080 at 150 %, with the task bar.
+        assertEquals(new WindowFit(true, 1280, 672), WindowFit.of(1280, 672));
+        assertEquals(new WindowFit(true, 1200, 640), WindowFit.of(1200, 640));
+        assertTrue(!WindowFit.of(1199, 720).fits());
+        assertTrue(!WindowFit.of(1366, 639).fits());
+    }
+}

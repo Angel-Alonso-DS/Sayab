@@ -1,0 +1,205 @@
+package app.sayab.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import app.sayab.AppLog;
+import app.sayab.ThreadGuard;
+import app.sayab.ui.SessionController.State;
+import app.sayab.ui.common.WindowFit;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** P6-05, P6-07 and P6-14 on the real window, without a screen. */
+class WindowTest {
+
+    private static final String PASSWORD = "frase de prueba uno";
+
+    @TempDir
+    Path temporary;
+
+    private UiDriver ui;
+    private Handler file;
+    private final List<String> logged = new ArrayList<>();
+    private final Handler memory = new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+            logged.add(record.getLevel() + " " + record.getMessage() + " "
+                    + record.getThrown());
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+
+    @BeforeEach
+    void open() throws IOException {
+        assumeTrue(UiDriver.startToolkit(), "JavaFX did not start");
+        ui = new UiDriver(temporary, 1280, 672);
+        file = AppLog.install(ui.folders.logs());
+        Logger.getLogger("").addHandler(memory);
+    }
+
+    @AfterEach
+    void close() {
+        if (ui != null) {
+            Logger.getLogger("").removeHandler(memory);
+            ui.close();
+            AppLog.uninstall(file);
+            ThreadGuard.allowAll();
+        }
+    }
+
+    private void install() {
+        ui.confirmCode(ui.firstStartUpToCode("usuaria", PASSWORD));
+        ui.click("Usar esta carpeta");
+        assertEquals(State.OPEN, ui.state());
+    }
+
+    @Test
+    void p605TheLockedWindowHoldsOnlyTheLockScreenAndKeepsWhatWasTyped() {
+        install();
+        ui.click("Pacientes");
+        ui.click("Registrar paciente");
+        ui.type(0, "Nombre A Medias");
+        assertTrue(ui.text().contains("Nombre A Medias"));
+
+        ui.clock.advance(Duration.ofMinutes(11));
+        ui.run(() -> ui.shell.controller().tick());
+
+        assertEquals(State.LOCKED, ui.state());
+        String locked = ui.text();
+        assertTrue(locked.contains("Sayab está bloqueado"));
+        assertFalse(locked.contains("Nombre A Medias"));
+        assertFalse(locked.contains("Pacientes"));
+
+        ui.type(0, PASSWORD);
+        ui.click("Desbloquear");
+        assertEquals(State.OPEN, ui.state());
+        assertTrue(ui.text().contains("Nombre A Medias"));
+    }
+
+    @Test
+    void p610AClickOnAnEmptyTimeSchedulesAndOnAnAppointmentOpensIt() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+
+        // Monday, the first column, 347 minutes below 7:00: 12:47, rounded down to 12:40.
+        ui.clickOn("rejilla", 0, 56 + 20, 347 * 1.2);
+        String dialog = ui.text();
+        assertTrue(dialog.contains("Agendar cita"));
+        assertTrue(dialog.contains("12:40"), dialog);
+        ui.click("Cancelar");
+
+        ui.clickOn("cita", 0, 5, 5);
+        assertTrue(ui.text().contains("Ejemplo Prueba, Paciente\nTeléfono"));
+        assertFalse(ui.draggable("cita"));
+        assertFalse(ui.draggable("rejilla"));
+    }
+
+    @Test
+    void p613ASmallScreenIsWarnedAboutAndAPrototypeSaysSo() {
+        assertFalse(ui.text().contains("Prototipo"));
+        ui.close();
+        ui = new UiDriver(temporary.resolve("otra"), new WindowFit(false, 1180, 620), true);
+
+        String text = ui.text();
+        assertTrue(text.contains("Pantalla pequeña"));
+        assertTrue(text.contains("Prototipo: no capture pacientes reales"));
+        ui.click("Entendido");
+        assertFalse(ui.text().contains("Pantalla pequeña"));
+    }
+
+    @Test
+    void p607AndP614EveryScreenWithoutDiskOnItsThreadOrDataInTheLogs() throws IOException {
+        String code = ui.firstStartUpToCode("usuaria", PASSWORD);
+        ui.confirmCode(code);
+        ui.click("Usar esta carpeta");
+        ui.fillWithMadeUpData();
+        long patient = ui.patientId("Ejemplo");
+        long appointment = ui.appointmentId(4);
+
+        ui.click("Inicio");
+        assertTrue(ui.text().contains("Citas de hoy"));
+        ui.click("Pacientes");
+        assertTrue(ui.text().contains("555-000-0001"));
+        ui.click("Registrar paciente");
+        ui.click("Guardar");
+        ui.click("Cancelar");
+        ui.run(() -> ui.shell.main().showRecord(patient));
+        assertTrue(ui.text().contains("Calle Ficticia 1"));
+        ui.click("Archivar");
+        ui.click("Volver");
+        ui.click("Agenda");
+        assertTrue(ui.text().contains("Ejemplo"));
+        ui.run(() -> ui.shell.main().showSchedule(ui.clock.instant()
+                .atZone(ui.clock.getZone()).toLocalDateTime()));
+        ui.click("Agendar");
+        ui.click("Cancelar");
+        ui.run(() -> ui.shell.main().showDetail(appointment));
+        ui.click("No se presentó");
+        ui.click("Volver");
+        // Rescheduling closes the dialog.
+        ui.click("Reprogramar");
+        ui.run(() -> ui.shell.main().showDetail(appointment));
+        ui.click("Cerrar");
+
+        // A failure on the way out, with the data on screen.
+        Path folder = ui.folders.suggestedBackupFolder().orElseThrow();
+        try (Stream<Path> backups = Files.list(folder)) {
+            for (Path backup : backups.toList()) {
+                Files.delete(backup);
+            }
+        }
+        Files.delete(folder);
+        Files.writeString(folder, "not a folder");
+        ui.click("Cerrar sesión");
+        assertEquals(State.CLOSING, ui.state());
+        String warning = ui.text();
+        ui.click("Cerrar de todos modos");
+        assertEquals(State.LOGIN, ui.state());
+        ui.type(0, "usuaria");
+        ui.type(1, "contraseña equivocada");
+        ui.click("Entrar");
+        String error = ui.text();
+
+        assertEquals(List.of(), ui.uncaught);
+        StringBuilder written = new StringBuilder(String.join("\n", logged));
+        try (Stream<Path> logs = Files.list(ui.folders.logs())) {
+            for (Path log : logs.toList()) {
+                written.append(new String(Files.readAllBytes(log), StandardCharsets.UTF_8));
+            }
+        }
+        for (String secret : new String[] {PASSWORD, code, "contraseña equivocada",
+            "Ejemplo", "Ficticia", "555-000"}) {
+            assertFalse(written.toString().contains(secret), secret);
+        }
+        for (String message : new String[] {warning, error}) {
+            assertFalse(message.contains("Exception"));
+            assertFalse(message.contains(PASSWORD));
+            assertFalse(message.contains("Ejemplo"));
+        }
+        assertFalse(written.toString().contains("Disk access on the interface thread"));
+    }
+}
