@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.sayab.backup.BackupService;
 import app.sayab.db.Database;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -12,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Statement;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -27,6 +27,7 @@ class LoggingTest {
 
     private final StringBuilder errorMessages = new StringBuilder();
     private int failures;
+    private byte[] key;
 
     @TempDir
     Path directory;
@@ -59,17 +60,18 @@ class LoggingTest {
         }
 
         String appLog = Files.readString(directory.resolve("logs").resolve(AppLog.FILE_NAME));
-        assertEquals(7, failures);
+        assertEquals(5, failures);
         // Controls: the captures did receive the application's records.
-        assertTrue(appLog.contains("Backup restored"));
+        assertTrue(appLog.contains("Database created"));
         assertTrue(appLog.contains("Operation failed"));
-        assertTrue(records.toString(StandardCharsets.UTF_8).contains("Backup restored"));
+        assertTrue(records.toString(StandardCharsets.UTF_8).contains("Database created"));
 
         List<String> forbidden = List.of(new String(TestData.password()), "Clave-de-prueba",
                 "clave-equivocada", TestData.REASON_TEXT, TestData.DIAGNOSIS_TEXT,
                 "TEXTO-NUEVO-CLINICO", "Prueba 01", "555-000-0001");
         for (String captured : List.of(appLog, records.toString(StandardCharsets.UTF_8),
                 console.toString(StandardCharsets.UTF_8), errorMessages.toString())) {
+            assertFalse(captured.contains(HexFormat.of().formatHex(key)), "database key");
             for (String text : forbidden) {
                 assertFalse(captured.contains(text), text);
             }
@@ -80,8 +82,9 @@ class LoggingTest {
     private void exerciseApplication() throws Exception {
         Path data = Files.createDirectory(directory.resolve("data"));
         Path databaseFile = data.resolve(Database.FILE_NAME);
-        Path backup = directory.resolve("copia.sayabbak");
-        char[] wrong = "clave-equivocada".toCharArray();
+        key = TestData.databaseKey();
+        byte[] wrongKey = key.clone();
+        wrongKey[0] ^= 1;
 
         try (Database database = TestData.seeded(data);
                 Statement statement = database.connection().createStatement()) {
@@ -98,11 +101,7 @@ class LoggingTest {
                     "INSERT INTO notas (paciente_id, tipo, diagnostico)"
                             + " VALUES (999, 'subsecuente', 'TEXTO-NUEVO-CLINICO')"));
         }
-        fails(() -> Database.open(databaseFile, wrong));
-        BackupService.create(data, backup, TestData.password());
-        fails(() -> BackupService.verify(backup, wrong));
-        fails(() -> BackupService.restore(backup, data, TestData.password()));
-        BackupService.restore(backup, directory.resolve("restored"), TestData.password());
+        fails(() -> Database.open(databaseFile, wrongKey));
     }
 
     private void fails(Action action) {

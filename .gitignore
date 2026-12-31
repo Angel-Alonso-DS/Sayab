@@ -18,9 +18,14 @@ result-*
 respaldos/
 documentos/
 *.sayabbak
+sayab.keys*
+sayab.attempts*
 
 # Datos de la app aunque se guarden en otra carpeta del repositorio
 documents/
+# El paquete Java del mismo nombre es código fuente
+!src/main/java/app/sayab/documents/
+!src/test/java/app/sayab/documents/
 *.log
 poc-data/
 

@@ -14,6 +14,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -29,17 +30,18 @@ class DatabaseTest {
     Path directory;
 
     @Test
-    void p001CorrectPasswordOpensAndWrongPasswordFails() throws Exception {
+    void p001CorrectKeyOpensAndWrongKeyFails() throws Exception {
         TestData.seeded(directory).close();
         Path file = directory.resolve(Database.FILE_NAME);
 
-        try (Database database = Database.open(file, TestData.password())) {
+        try (Database database = Database.open(file, TestData.databaseKey())) {
             assertEquals(List.of("10|"),
                     TestData.rows(database.connection(), "SELECT count(*) FROM pacientes"));
         }
-        assertThrows(SQLException.class,
-                () -> Database.open(file, "otra-clave".toCharArray()));
-        assertThrows(IllegalArgumentException.class, () -> Database.open(file, new char[0]));
+        byte[] other = TestData.databaseKey();
+        other[0] ^= 1;
+        assertThrows(SQLException.class, () -> Database.open(file, other));
+        assertThrows(IllegalArgumentException.class, () -> Database.open(file, new byte[0]));
         // Without a key the driver rejects the file as soon as it connects.
         assertThrows(SQLException.class,
                 () -> DriverManager.getConnection("jdbc:sqlite:" + file).close());
@@ -58,7 +60,8 @@ class DatabaseTest {
                 for (String text : SENSITIVE) {
                     assertFalse(TestData.contains(path, text), path.getFileName() + ": " + text);
                 }
-                assertFalse(TestData.contains(path, new String(TestData.password())));
+                assertFalse(TestData.contains(path,
+                        HexFormat.of().formatHex(TestData.databaseKey())));
             }
             try (Statement statement = database.connection().createStatement()) {
                 statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
@@ -82,16 +85,22 @@ class DatabaseTest {
     }
 
     @Test
-    void p101NewDatabaseHasVersion3AllTablesAndForeignKeys() throws Exception {
+    void p101NewDatabaseHasTheCurrentVersionAllTablesAndForeignKeys() throws Exception {
         try (InputStream resource = Database.class.getResourceAsStream(Database.SCHEMA_RESOURCE)) {
             assertArrayEquals(Files.readAllBytes(Path.of("db/esquema_v3.sql")),
                     resource.readAllBytes());
         }
+        for (String migration : Database.MIGRATION_RESOURCES) {
+            try (InputStream resource = Database.class.getResourceAsStream(migration)) {
+                assertArrayEquals(Files.readAllBytes(Path.of("db" + migration)),
+                        resource.readAllBytes());
+            }
+        }
         TestData.seeded(directory).close();
         try (Database database = Database.open(
-                directory.resolve(Database.FILE_NAME), TestData.password())) {
+                directory.resolve(Database.FILE_NAME), TestData.databaseKey())) {
             Connection connection = database.connection();
-            assertEquals(List.of("3|"), TestData.rows(connection, "PRAGMA user_version"));
+            assertEquals(List.of("6|"), TestData.rows(connection, "PRAGMA user_version"));
             assertEquals(List.of("alergias|", "antecedentes|", "backups|", "citas|",
                     "citas_reprogramaciones|", "configuracion|", "documentos|",
                     "gineco_obstetricos|", "notas|", "notas_aclaratorias|", "pacientes|",
@@ -111,7 +120,7 @@ class DatabaseTest {
     @Test
     void p101OtherSchemaVersionsAreRejectedWithoutExposingData() throws Exception {
         Path file = directory.resolve(Database.FILE_NAME);
-        for (int version : new int[] {0, 2, 4}) {
+        for (int version : new int[] {0, 2, 7}) {
             Files.deleteIfExists(file);
             try (Database database = TestData.seeded(directory);
                     Statement statement = database.connection().createStatement()) {
@@ -119,8 +128,8 @@ class DatabaseTest {
             }
             Database.SchemaVersionException error = assertThrows(
                     Database.SchemaVersionException.class,
-                    () -> Database.open(file, TestData.password()));
-            assertEquals("Unsupported database version " + version + ", expected 3",
+                    () -> Database.open(file, TestData.databaseKey()));
+            assertEquals("Unsupported database version " + version + ", expected 6",
                     error.getMessage());
             // SQLite removes the log only when the last connection closes.
             assertFalse(Files.exists(directory.resolve(Database.FILE_NAME + "-wal")));
@@ -130,7 +139,10 @@ class DatabaseTest {
     /** A trigger message is a fixed text, so it cannot carry clinical data (RNF-03). */
     @Test
     void p110TriggerMessagesAreFixedTexts() throws Exception {
-        String schema = Files.readString(Path.of("db/esquema_v3.sql"));
+        String schema = Files.readString(Path.of("db/esquema_v3.sql"))
+                + Files.readString(Path.of("db/migracion_v4.sql"))
+                + Files.readString(Path.of("db/migracion_v5.sql"))
+                + Files.readString(Path.of("db/migracion_v6.sql"));
         long raises = Pattern.compile("RAISE\\(").matcher(schema).results().count();
         long literals = Pattern.compile("RAISE\\(ABORT, '[^'|]*'\\)").matcher(schema)
                 .results().count();
@@ -138,17 +150,17 @@ class DatabaseTest {
         assertEquals(raises, literals);
     }
 
+    /** The key is used as it is: the key derivation of the driver is not applied to it. */
     @Test
-    void databaseKeyIsDerivedWithTheConfiguredIterations() throws Exception {
+    void databaseKeyIsUsedRaw() throws Exception {
         TestData.seeded(directory).close();
         String url = "jdbc:sqlite:" + directory.resolve(Database.FILE_NAME);
-        String key = new String(TestData.password());
 
-        assertEquals(600_000, Database.KDF_ITERATIONS);
-        // The library default, 64 007 iterations, derives a different key.
+        SQLiteMCChacha20Config.getDefault().setKdfIter(1)
+                .withRawUnsaltedKey(TestData.databaseKey()).build().createConnection(url)
+                .close();
+        String hex = HexFormat.of().formatHex(TestData.databaseKey());
         assertThrows(SQLException.class, () -> SQLiteMCChacha20Config.getDefault()
-                .withKey(key).build().createConnection(url).close());
-        SQLiteMCChacha20Config.getDefault().setKdfIter(600_000)
-                .withKey(key).build().createConnection(url).close();
+                .withKey(hex).build().createConnection(url).close());
     }
 }

@@ -33,7 +33,7 @@ abstract class SchemaTestBase {
 
     @BeforeEach
     void createDatabase() throws Exception {
-        database = Database.create(directory.resolve(Database.FILE_NAME), TestData.password());
+        database = Database.create(directory.resolve(Database.FILE_NAME), TestData.databaseKey());
         statement = database.connection().createStatement();
         run("INSERT INTO usuario (id, nombre, cedula_profesional)"
                 + " VALUES (1, 'Médica Prueba', 'CEDULA-PRUEBA-000')");

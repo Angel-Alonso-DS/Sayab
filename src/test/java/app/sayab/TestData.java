@@ -1,6 +1,6 @@
 package app.sayab;
 
-import app.sayab.backup.BackupService;
+import app.sayab.backup.DataFolders;
 import app.sayab.db.Database;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +27,7 @@ public final class TestData {
     public static final LocalDate TODAY = LocalDate.of(2026, 12, 23);
 
     public static final String DOCUMENT_PATH =
-            BackupService.DOCUMENTS_DIRECTORY + "/documento-prueba.pdf";
+            DataFolders.DOCUMENTS + "/documento-prueba.pdf";
     public static final String REASON_TEXT = "MOTIVO-CLINICO-DE-PRUEBA";
     public static final String DIAGNOSIS_TEXT = "DIAGNOSTICO-CLINICO-DE-PRUEBA";
 
@@ -42,8 +42,22 @@ public final class TestData {
         return "Clave-de-prueba 'P0' ñ-7391".toCharArray();
     }
 
+    /** A fixed database key, for the tests that do not need a key file. */
+    public static byte[] databaseKey() {
+        byte[] key = new byte[Database.KEY_LENGTH];
+        for (int i = 0; i < key.length; i++) {
+            key[i] = (byte) (i * 7 + 1);
+        }
+        return key;
+    }
+
     public static Database seeded(Path directory) throws SQLException, IOException {
-        Database database = Database.create(directory.resolve(Database.FILE_NAME), password());
+        return seeded(directory, databaseKey());
+    }
+
+    public static Database seeded(Path directory, byte[] key)
+            throws SQLException, IOException {
+        Database database = Database.create(directory.resolve(Database.FILE_NAME), key);
         insert(database.connection(), directory);
         return database;
     }
@@ -72,7 +86,7 @@ public final class TestData {
     }
 
     /** The obviously fictitious data set. */
-    private static void insert(Connection connection, Path directory)
+    public static void insert(Connection connection, Path directory)
             throws SQLException, IOException {
         // Only a stand-in for a PDF: no test parses it.
         byte[] document = "%PDF-1.4\n% Documento ficticio de prueba\n%%EOF\n"
