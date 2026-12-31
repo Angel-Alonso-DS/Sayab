@@ -6,6 +6,7 @@ import app.sayab.clinic.Profile;
 import app.sayab.db.Database;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
@@ -57,6 +58,17 @@ public final class Session implements AutoCloseable {
     public byte[] documentKey() {
         requireOpen();
         return DataKeys.derive(dataKey, DataKeys.DOCUMENTS);
+    }
+
+    /** The key of one document file, from its salt. The caller wipes it. */
+    public byte[] documentFileKey(byte[] salt) {
+        byte[] documents = documentKey();
+        try {
+            return Crypto.hkdf(documents, salt,
+                    DataKeys.DOCUMENT_FILE.getBytes(StandardCharsets.UTF_8), Crypto.KEY_LENGTH);
+        } finally {
+            Arrays.fill(documents, (byte) 0);
+        }
     }
 
     /** For the backups (C5). The caller wipes it. */

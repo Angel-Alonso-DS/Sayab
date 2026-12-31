@@ -13,6 +13,7 @@ public final class Clinic {
     private final History history;
     private final Account account;
     private final BackupLog backups;
+    private final DocumentLog documents;
 
     /** The clock sets the record timestamps and what "today" is. */
     public Clinic(Database database, Clock clock) {
@@ -24,6 +25,7 @@ public final class Clinic {
         history = new History(store);
         account = new Account(store, profile);
         backups = new BackupLog(store);
+        documents = new DocumentLog(store);
     }
 
     public Profile profile() {
@@ -48,6 +50,11 @@ public final class Clinic {
 
     public Account account() {
         return account;
+    }
+
+    /** The rows of the documents; their files are handled by {@code app.sayab.documents}. */
+    public DocumentLog documentLog() {
+        return documents;
     }
 
     public BackupLog backups() {

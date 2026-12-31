@@ -6,11 +6,12 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Where everything lives (design C5 §2). {@code data}, {@code localBackups} and {@code tmp} are
- * siblings under {@code root}, so that moving one of them stays on the same disk.
+ * Where everything lives (design C5 §2). {@code data}, {@code localBackups}, {@code tmp} and
+ * {@code quarantine} are siblings under {@code root}, so that moving a file or folder between
+ * them stays on the same disk.
  */
 public record DataFolders(Path root, Path data, Path localBackups, Path tmp, Path logs,
-        Optional<Path> suggestedBackupFolder) {
+        Path quarantine, Optional<Path> suggestedBackupFolder) {
 
     /** Folder of the attached files, inside the data folder. */
     public static final String DOCUMENTS = "documents";
@@ -48,7 +49,7 @@ public record DataFolders(Path root, Path data, Path localBackups, Path tmp, Pat
         Optional<Path> suggested = variable(environment, "OneDrive")
                 .map(oneDrive -> oneDrive.resolve("Sayab Respaldos"));
         return new DataFolders(root, root.resolve("datos"), root.resolve("respaldos-locales"),
-                root.resolve("tmp"), logs, suggested);
+                root.resolve("tmp"), logs, root.resolve("cuarentena"), suggested);
     }
 
     private static Optional<Path> variable(Map<String, String> environment, String name) {
