@@ -5,7 +5,9 @@
 
 ## Resultado
 
-`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **160 pruebas, 0 fallos, 0 omitidas**. Solo en NixOS; Windows está pendiente (P4-12).
+`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **160 pruebas, 0 fallos, 0 omitidas** en NixOS.
+
+En Windows, la primera ejecución de `windows-test` pasó 159 pruebas y falló una (`RetentionTest.p407TheLatest…`): construía rutas con `:`. Se corrigió la prueba, sin cambios en el código de producción; falta repetir la ejecución (P4-12).
 
 ## Criterios
 
@@ -80,13 +82,12 @@ Con datos existentes se escribe `tmp\restauracion.pendiente`, se mueve `datos\` 
 1. No hay prueba que provoque un fallo en la verificación del archivo **ya publicado** (se borra y se registra como fallido); sí la de los fallos al publicar.
 2. **Documentos en claro en `tmp\`** desde que se prepara una restauración hasta que se confirma o descarta, o hasta el siguiente arranque. Lo resuelve P5. La verificación no los escribe.
 3. Sayab **no sabe si OneDrive subió** el archivo. Tampoco se comprobó cómo sincroniza OneDrive un archivo nombrado con enlace duro.
-4. Sin verificar en Windows: que exista la variable `%OneDrive%`.
-5. Si se corta la luz mientras se copia, puede quedar un `.sayabbak.part` en el destino. No tiene el nombre final y la retención no lo borra.
-6. Restaurar un respaldo antiguo devuelve la contraseña de entonces. Un respaldo no contiene su propia fila en `backups`.
-7. Los respaldos de una instalación anterior empezada desde cero no se borran nunca: ocupan espacio hasta que se quiten a mano.
-8. `Restore` no comprueba que no haya una sesión o una segunda instancia abierta: debe garantizarlo quien lo llame.
-9. No hay aviso por tamaño (no hay umbral definido); `Result.size` lo informa.
-10. Los respaldos v1 ya no se leen.
+4. Si se corta la luz mientras se copia, puede quedar un `.sayabbak.part` en el destino. No tiene el nombre final y la retención no lo borra.
+5. Restaurar un respaldo antiguo devuelve la contraseña de entonces. Un respaldo no contiene su propia fila en `backups`.
+6. Los respaldos de una instalación anterior empezada desde cero no se borran nunca: ocupan espacio hasta que se quiten a mano.
+7. `Restore` no comprueba que no haya una sesión o una segunda instancia abierta: debe garantizarlo quien lo llame.
+8. No hay aviso por tamaño (no hay umbral definido); `Result.size` lo informa.
+9. Los respaldos v1 ya no se leen.
 
 ## Para el hito de interfaz
 
@@ -97,10 +98,10 @@ Con datos existentes se escribe `tmp\restauracion.pendiente`, se mueve `datos\` 
 
 ## Pasos para P4-12 (usuario)
 
-1. `sh .git/p4_commits.sh` (commits firmados).
-2. `git push -u origin hito/p4-respaldo-v2`.
-3. En GitHub → Actions, comprobar que «windows-test» termina en verde en esa rama.
-4. En la computadora con Windows, `echo %OneDrive%` para confirmar el límite 4.
+1. `git push` de la rama `hito/p4-respaldo-v2`.
+2. En GitHub → Actions, comprobar que «windows-test» termina en verde en esa rama.
+
+**Verificado por el usuario en Windows:** la variable `%OneDrive%` existe, así que la carpeta propuesta se puede derivar de ella.
 
 ## Pendiente
 

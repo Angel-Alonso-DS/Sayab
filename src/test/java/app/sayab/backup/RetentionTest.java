@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -20,8 +21,14 @@ import org.junit.jupiter.api.Test;
 /** P4-07. */
 class RetentionTest extends BackupTestBase {
 
+    // The real name of a backup: Windows does not admit the colons of an instant in a path.
+    private static Path file(String instant) {
+        return Path.of(DateTimeFormatter.ofPattern("'Sayab-'uuuu-MM-dd-HHmm'.sayabbak'")
+                .withZone(ZoneOffset.UTC).format(Instant.parse(instant)));
+    }
+
     private static Retention.Dated at(String instant) {
-        return new Retention.Dated(Path.of(instant), Instant.parse(instant));
+        return new Retention.Dated(file(instant), Instant.parse(instant));
     }
 
     @Test
@@ -44,7 +51,7 @@ class RetentionTest extends BackupTestBase {
 
         var result = Retention.keep(all, LocalDate.of(2026, 3, 11), ZoneOffset.UTC);
 
-        assertEquals(kept.stream().sorted().toList(),
+        assertEquals(kept.stream().map(instant -> file(instant).toString()).sorted().toList(),
                 result.stream().map(Path::toString).sorted().toList());
     }
 
