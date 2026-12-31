@@ -18,7 +18,10 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
-/** Registration (P-06), with all the data or with name and phone only. */
+/**
+ * Registration (P-06), with all the data or with name and phone only; also completes the
+ * registration of a patient that has incomplete data (RQ-02).
+ */
 public final class PatientFormModel implements Unsaved {
 
     public final BooleanProperty complete = new SimpleBooleanProperty(true);
@@ -38,16 +41,51 @@ public final class PatientFormModel implements Unsaved {
 
     private final AppContext context;
     private final LongConsumer saved;
+    /** The patient being completed; null when registering a new one. */
+    private final Patients.Patient incomplete;
     private boolean working;
     private boolean done;
 
     public PatientFormModel(AppContext context, LongConsumer saved) {
+        this(context, null, saved);
+    }
+
+    /** With an incomplete patient, the form starts with what is already stored. */
+    public PatientFormModel(AppContext context, Patients.Patient incomplete, LongConsumer saved) {
         this.context = context;
+        this.incomplete = incomplete;
         this.saved = saved;
+        if (incomplete != null) {
+            fill(incomplete.data());
+        }
+    }
+
+    public boolean completing() {
+        return incomplete != null;
+    }
+
+    private void fill(Patients.Data data) {
+        givenNames.set(text(data.givenNames()));
+        paternalSurname.set(text(data.paternalSurname()));
+        maternalSurname.set(text(data.maternalSurname()));
+        sex.set(data.sex());
+        birthDate.set(data.birthDate());
+        bloodGroup.set(data.bloodGroup());
+        phone.set(text(data.phone()));
+        curp.set(text(data.curp()));
+        email.set(text(data.email()));
+        address.set(text(data.address()));
+    }
+
+    private static String text(String stored) {
+        return stored == null ? "" : stored;
     }
 
     @Override
     public boolean dirty() {
+        if (incomplete != null) {
+            return !done && !data().equals(incomplete.data());
+        }
         return !done && (Stream.of(givenNames, paternalSurname, maternalSurname, phone, curp,
                 email, address).anyMatch(field -> !field.get().isBlank())
                 || sex.get() != null || birthDate.get() != null || bloodGroup.get() != null);
@@ -74,6 +112,7 @@ public final class PatientFormModel implements Unsaved {
         context.worker().run(() -> {
             Patients patients = context.clinic().patients();
             return patients.possibleDuplicates(data).stream()
+                    .filter(id -> incomplete == null || id != incomplete.id())
                     .map(id -> Labels.name(patients.find(id).data()))
                     .toList();
         }, found -> {
@@ -103,6 +142,9 @@ public final class PatientFormModel implements Unsaved {
         boolean all = complete.get();
         context.worker().run(() -> {
             Patients patients = context.clinic().patients();
+            if (incomplete != null) {
+                return patients.complete(incomplete.id(), data);
+            }
             return all ? patients.create(data)
                     : patients.createIncomplete(data.givenNames(), data.phone());
         }, result -> {

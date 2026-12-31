@@ -6,6 +6,7 @@ import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
 import app.sayab.ui.common.Widgets;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongConsumer;
 import javafx.beans.binding.Bindings;
@@ -20,6 +21,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -125,11 +127,15 @@ public final class PatientViews {
                         "Ya hay un paciente con el mismo nombre y teléfono: "
                                 + String.join("; ", model.duplicates) + ".",
                         new Overlay.Choice("Revisar", model::review),
-                        new Overlay.Choice("Registrar de todos modos",
+                        new Overlay.Choice(model.completing()
+                                ? "Guardar de todos modos" : "Registrar de todos modos",
                                 model::saveDespiteDuplicates));
             }
         });
-        return Widgets.scroll(Widgets.card(Widgets.row(all, minimum), grid,
+        HBox kind = Widgets.row(all, minimum);
+        kind.setVisible(!model.completing());
+        kind.setManaged(!model.completing());
+        return Widgets.scroll(Widgets.card(kind, grid,
                 Widgets.bound(model.error, "error"),
                 Widgets.row(Widgets.button("Cancelar", cancel),
                         Widgets.primary("Guardar", model::save, busy))));
@@ -142,7 +148,7 @@ public final class PatientViews {
     }
 
     public static Node record(PatientRecordModel model, ObservableBooleanValue busy,
-            Overlay overlay, Runnable back) {
+            Overlay overlay, Consumer<Patients.Patient> complete, Runnable back) {
         VBox body = new VBox(12);
         Runnable fill = () -> {
             Patients.Patient patient = model.patient.get();
@@ -182,6 +188,10 @@ public final class PatientViews {
                     Widgets.label("Notas por cerrar", "subtitulo"),
                     lines(model.openNotes, "No hay notas abiertas."),
                     Widgets.row(Widgets.button("Volver a pacientes", back), archive));
+            if (patient.state() == Patients.State.INCOMPLETE) {
+                body.getChildren().add(3, Widgets.row(Widgets.button("Completar datos",
+                        () -> complete.accept(patient), "primario")));
+            }
         };
         model.patient.addListener((observed, old, now) -> fill.run());
         model.pendingAppointments.addListener((ListChangeListener<String>) c -> fill.run());

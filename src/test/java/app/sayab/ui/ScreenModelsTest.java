@@ -126,6 +126,43 @@ class ScreenModelsTest extends ModelTestBase {
     }
 
     @Test
+    void p609CompletesThePatientWithIncompleteData() {
+        long id = patient("Paciente Prueba", "555-000-0001");
+        PatientRecordModel record = new PatientRecordModel(context, id);
+        record.load();
+        settle();
+        AtomicLong saved = new AtomicLong();
+        PatientFormModel form = new PatientFormModel(context, record.patient.get(), saved::set);
+
+        assertTrue(form.completing());
+        assertEquals("Paciente Prueba", form.givenNames.get());
+        assertEquals("555-000-0001", form.phone.get());
+        assertFalse(form.dirty());
+
+        form.save();
+        settle();
+        assertEquals(0, saved.get());
+        assertFalse(form.error.get().isEmpty());
+
+        form.paternalSurname.set("Completa");
+        form.sex.set(Patients.Sex.F);
+        form.birthDate.set(LocalDate.of(1980, 3, 5));
+        form.bloodGroup.set(Patients.BloodGroup.UNKNOWN);
+        assertTrue(form.dirty());
+        form.save();
+        settle();
+
+        assertTrue(form.duplicates.isEmpty());
+        assertEquals(id, saved.get(), form.error.get());
+        assertFalse(form.dirty());
+        record.load();
+        settle();
+        assertEquals(Patients.State.ACTIVE, record.patient.get().state());
+        assertEquals("Completa", record.patient.get().data().paternalSurname());
+        assertEquals(1, onWorker(() -> context.clinic().patients().counts().total()));
+    }
+
+    @Test
     void p609TheSummaryArchivesAndUnarchives() {
         long id = patient("Paciente Prueba", "555-000-0001");
         long visit = appointment(id, TEN);

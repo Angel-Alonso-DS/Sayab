@@ -93,6 +93,11 @@ public final class Screenshots {
         shot("07-registrar-paciente");
         ui.run(() -> ui.shell.main().showRecord(patient));
         shot("08-resumen-del-paciente");
+        long incomplete = ui.onWorkerCreateIncomplete("Paciente Incompleta", "555-000-0099");
+        ui.run(() -> ui.shell.main().showRecord(incomplete));
+        shot("08b-resumen-datos-incompletos");
+        ui.click("Completar datos");
+        shot("08c-completar-datos");
         ui.click("Agenda");
         shot("09-agenda-semana");
         ui.choose("Día");

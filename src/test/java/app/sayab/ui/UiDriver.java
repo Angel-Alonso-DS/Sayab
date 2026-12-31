@@ -298,6 +298,10 @@ final class UiDriver implements AutoCloseable {
         });
     }
 
+    long onWorkerCreateIncomplete(String name, String phone) {
+        return onWorker(() -> context.clinic().patients().createIncomplete(name, phone).id());
+    }
+
     long patientId(String text) {
         return onWorker(() -> context.clinic().patients()
                 .search(text, app.sayab.clinic.Patients.Filter.ACTIVE, 0, 1)

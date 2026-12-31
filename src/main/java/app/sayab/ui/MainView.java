@@ -1,5 +1,6 @@
 package app.sayab.ui;
 
+import app.sayab.clinic.Patients;
 import app.sayab.clinic.Profile;
 import app.sayab.ui.agenda.AgendaDialogs;
 import app.sayab.ui.agenda.AgendaModel;
@@ -159,9 +160,17 @@ public final class MainView {
     public void showRecord(long id) {
         PatientRecordModel model = new PatientRecordModel(context, id);
         page("Expediente", patients, PatientViews.record(model,
-                context.worker().busyProperty(), overlay, this::showPatients));
+                context.worker().busyProperty(), overlay, this::showCompletion, this::showPatients));
         reload = model::load;
         model.load();
+    }
+
+    public void showCompletion(Patients.Patient incomplete) {
+        PatientFormModel model = new PatientFormModel(context, incomplete, this::showRecord);
+        page("Completar datos", patients, PatientViews.form(model,
+                context.worker().busyProperty(), overlay,
+                () -> leave(() -> showRecord(incomplete.id()))));
+        work(model);
     }
 
     public void showAgenda() {
