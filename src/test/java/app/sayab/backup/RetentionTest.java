@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 
 /** P4-07. */
@@ -185,6 +186,57 @@ class RetentionTest extends BackupTestBase {
             expected.add(name("2026-03-" + day));
         }
         assertEquals(expected, names(chosen));
+    }
+
+    /** Damages the published files that the condition picks. */
+    private void damage(Predicate<Path> which) {
+        backups.beforeVerifying = file -> {
+            if (which.test(file)) {
+                byte[] bytes = Files.readAllBytes(file);
+                bytes[bytes.length - 1] ^= 1;
+                Files.write(file, bytes);
+            }
+        };
+    }
+
+    private List<String> lastRows() throws Exception {
+        return rows("SELECT destino, verificacion, estado FROM"
+                + " (SELECT * FROM backups ORDER BY id DESC LIMIT 2) ORDER BY id");
+    }
+
+    private List<String> deletions() throws Exception {
+        return rows("SELECT count(*) FROM registro_actividad"
+                + " WHERE accion = 'eliminar_respaldo'");
+    }
+
+    @Test
+    void p404IfThePublishedFilesDoNotVerifyNothingIsLeftNorRemoved() throws Exception {
+        nineDays();
+        List<String> folder = names(chosen);
+        List<String> local = names(folders.localBackups());
+        List<String> deletions = deletions();
+        damage(file -> true);
+
+        assertThrows(BackupException.class, this::backUp);
+
+        assertEquals(folder, names(chosen));
+        assertEquals(local, names(folders.localBackups()));
+        assertEquals(List.of("carpeta|fallida|fallido|", "local|fallida|fallido|"), lastRows());
+        assertEquals(deletions, deletions());
+    }
+
+    @Test
+    void p404IfOnlyTheChosenFolderDoesNotVerifyItKeepsItsOldBackups() throws Exception {
+        nineDays();
+        List<String> folder = names(chosen);
+        damage(file -> file.getParent().getFileName().equals(chosen.getFileName()));
+
+        Backups.Result result = backUp();
+
+        assertTrue(result.folderFailed());
+        assertEquals(folder, names(chosen));
+        assertEquals(List.of("carpeta|fallida|fallido|", "local|correcta|completado|"),
+                lastRows());
     }
 
     @Test

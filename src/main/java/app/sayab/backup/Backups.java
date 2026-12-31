@@ -46,6 +46,15 @@ public final class Backups {
             boolean folderFailed, long size) {
     }
 
+    /** What is done with a file just published; replaced in tests to damage it. */
+    @FunctionalInterface
+    interface Published {
+        void accept(Path file) throws IOException;
+    }
+
+    Published beforeVerifying = file -> {
+    };
+
     private final Session session;
     private final DataFolders folders;
     private final Clock clock;
@@ -147,6 +156,7 @@ public final class Backups {
         try {
             Path published = Publisher.publish(built, folder, name);
             try {
+                beforeVerifying.accept(published);
                 verify(published, keys, work);
             } catch (IOException e) {
                 // Just created by this call.
