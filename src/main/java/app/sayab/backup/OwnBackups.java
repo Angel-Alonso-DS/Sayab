@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
 final class OwnBackups {
 
     static final Pattern NAME =
-            Pattern.compile("Sayab-\\d{4}-\\d{2}-\\d{2}-\\d{4}(-\\d+)?\\.sayabbak");
+            Pattern.compile(
+            "Sayab-(\\d{4}-\\d{2}-\\d{2}-\\d{4})(?:-(\\d{1,9}))?\\.sayabbak");
 
     private OwnBackups() {
     }

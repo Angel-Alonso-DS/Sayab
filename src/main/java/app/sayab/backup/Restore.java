@@ -17,13 +17,17 @@ import java.nio.file.StandardOpenOption;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 /**
@@ -35,16 +39,17 @@ import java.util.stream.Stream;
  */
 public final class Restore {
 
-    /** A backup found in a folder. The date comes from its clear header. */
-    public record Available(Path file, Instant created) {
+    /** A backup found in a folder. The local date and time are those of its name. */
+    public record Available(Path file, LocalDateTime created) {
     }
 
     private static final Logger LOG = Logger.getLogger(Restore.class.getName());
     static final String MARKER = "restauracion.pendiente";
     private static final String STAGING = "restauracion-";
     private static final String PREVIOUS = "datos-anteriores-";
-    private static final DateTimeFormatter PREVIOUS_TIME =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmm");
+    // The same form for the names of the backups and of the folders of former data.
+    private static final DateTimeFormatter NAME_TIME =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmm").withResolverStyle(ResolverStyle.STRICT);
 
     private final DataFolders folders;
     private final Clock clock;
@@ -54,20 +59,28 @@ public final class Restore {
         this.clock = clock;
     }
 
-    /** The backups of a folder, the newest first, to propose it. */
+    /**
+     * The backups of a folder, the newest first, to propose it. Only the names are looked at: a
+     * file that OneDrive keeps in the cloud is not downloaded until it is chosen. A file with
+     * another name is not listed, although it can still be restored.
+     */
     public static List<Available> available(Path folder) throws BackupException {
-        List<Available> found = new ArrayList<>();
+        List<Named> found = new ArrayList<>();
         if (!Files.isDirectory(folder)) {
-            return found;
+            return List.of();
         }
         try (Stream<Path> files = Files.list(folder)) {
             for (Path file : (Iterable<Path>) files::iterator) {
-                if (!file.getFileName().toString().endsWith(".sayabbak")) {
+                Matcher name = OwnBackups.NAME.matcher(file.getFileName().toString());
+                if (!name.matches() || !Files.isRegularFile(file)) {
                     continue;
                 }
-                try (InputStream in = Files.newInputStream(file)) {
-                    found.add(new Available(file, BackupFormat.Header.read(in).created()));
-                } catch (IOException e) {
+                try {
+                    LocalDateTime created = LocalDateTime.parse(name.group(1), NAME_TIME);
+                    // The first backup of a minute has no suffix; the next ones start at 2.
+                    int order = name.group(2) == null ? 1 : Integer.parseInt(name.group(2));
+                    found.add(new Named(new Available(file, created), order));
+                } catch (DateTimeParseException e) {
                     continue;
                 }
             }
@@ -75,8 +88,15 @@ public final class Restore {
             AppLog.failure(LOG, "Folder not readable", e);
             throw new BackupException("No se puede leer la carpeta.");
         }
-        found.sort(Comparator.comparing(Available::created).reversed());
-        return found;
+        return found.stream()
+                .sorted(Comparator.comparing((Named named) -> named.backup().created())
+                        .thenComparingInt(Named::order)
+                        .reversed())
+                .map(Named::backup)
+                .toList();
+    }
+
+    private record Named(Available backup, int order) {
     }
 
     /** Verifies the whole backup with the password it had when it was made. */
@@ -226,7 +246,7 @@ public final class Restore {
         }
 
         private Path freePrevious() {
-            String base = PREVIOUS + PREVIOUS_TIME.format(clock.instant().atZone(clock.getZone()));
+            String base = PREVIOUS + NAME_TIME.format(clock.instant().atZone(clock.getZone()));
             Path previous = folders.root().resolve(base);
             for (int i = 2; Files.exists(previous); i++) {
                 previous = folders.root().resolve(base + "-" + i);
