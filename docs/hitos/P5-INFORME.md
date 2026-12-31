@@ -1,11 +1,11 @@
 # Informe de cierre — Hito P5, documentos cifrados en disco
 
 **Rama:** `hito/p5-documentos` (desde `dev`, `84a6e89`, con P4) · **Fecha:** 30-dic-2026
-**Plan aprobado:** D-035, con la corrección D-036 (migración v6). Sin dependencias nuevas.
+**Plan aprobado:** D-035, con las correcciones D-036 (migración v6) y D-037. Sin dependencias nuevas.
 
 ## Resultado
 
-`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **183 pruebas, 0 fallos, 0 omitidas** en NixOS. Windows, pendiente (P5-10).
+`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **186 pruebas, 0 fallos, 0 omitidas** en NixOS. Windows, pendiente (P5-10).
 
 ## Criterios
 
@@ -67,13 +67,14 @@ Nombre: `<identificador en 32 hex>.sayabdoc`. Enteros en big-endian.
 - **Paciente archivado (D-035):** admite adjuntos al expediente y a sus borradores existentes.
 - **Respaldo:** los documentos entran tal cual; los `.part` quedan fuera.
 
-## Documentos faltantes (D-036)
+## Documentos faltantes o dañados (D-036, D-037)
 
-- Si la base respaldada tiene filas de `documentos` sin archivo, el respaldo **se publica igual**, con `verificacion = 'incompleta'`. Cuentan también los documentos retirados.
-- `Backups.missingDocuments` da la cantidad actual; el log solo anota la cantidad.
-- Mientras falte alguno, **la retención no borra ningún respaldo**, ni en la carpeta elegida ni en `respaldos-locales\`: uno anterior puede tener la única copia.
+- Al crear un respaldo, cada documento se descifra por bloques (64 KiB a la vez en la comprobación, bloques de 1 MiB en el cifrado), se autentica y se compara su SHA-256 con `hash_integridad`. Nada queda en claro en disco.
+- Si falta el archivo de alguna fila de `documentos` o está dañado, el respaldo **se publica igual**, con `verificacion = 'incompleta'`. Cuentan también los documentos retirados.
+- `Backups.missingOrDamagedDocuments` da la cantidad de **documentos faltantes o dañados**; lee todos los documentos, así que no debe llamarse desde el hilo de la interfaz. El log solo anota la cantidad.
+- Mientras haya alguno, **la retención no borra ningún respaldo**, ni en la carpeta elegida ni en `respaldos-locales\`: uno anterior puede tener la única copia.
 - Un respaldo `incompleta` cuenta como verificado para `overdue` y `dueOnLock`, y se puede restaurar.
-- Al reponer el archivo, el siguiente respaldo es `correcta` y la retención vuelve.
+- Al reponer el archivo bueno, el siguiente respaldo es `correcta` y la retención vuelve.
 - **Migración v6:** reconstruye `backups` para admitir `incompleta`, con las mismas comprobaciones de integridad que v4 y v5.
 
 ## Límites conocidos
@@ -84,14 +85,26 @@ Nombre: `<identificador en 32 hex>.sayabdoc`. Enteros en big-endian.
 4. `cuarentena\` no entra en los respaldos y nadie la vacía.
 5. En memoria pueden quedar copias del contenido que Java no permite borrar, y Windows puede paginarlas a disco. La búsqueda del marcador no cubre eso, ni el índice `-shm` de la base, que no guarda contenido.
 6. El cifrado protege los archivos en disco, no un equipo con la sesión abierta.
-7. Un documento que no se pueda reponer deja la retención detenida indefinidamente: los respaldos se acumulan en la carpeta elegida y en `respaldos-locales\`, y la aplicación no ofrece cómo reparar la fila.
-8. Solo se detecta que un archivo **falta**. Uno dañado pero presente entra en el respaldo, que queda como `correcta`, y la retención puede borrar el respaldo que tenía la copia buena.
+7. Un documento que no se pueda reponer deja la retención detenida indefinidamente: los respaldos se acumulan en la carpeta elegida y en `respaldos-locales\`. Se resuelve en el hito de interfaz.
+8. La comprobación detecta el daño al respaldar; no repara nada ni dice cuál es el documento.
+
+## Cuánto tarda la comprobación (D-037)
+
+4 documentos de 50 MiB (200 MiB), `DocumentsBackupTest.d037TimeToCheck200Megabytes`:
+
+| Situación | Solo la comprobación | El respaldo completo que sigue (la incluye) |
+|---|---|---|
+| Proceso recién iniciado (3 ejecuciones) | 2,8 s | 4,5 s |
+| Proceso que ya cifraba y descifraba (suite completa) | 0,24 s | 2,1 s |
+
+Medido en NixOS, AMD Ryzen 5 7235HS, con los archivos recién escritos (en la caché del sistema): **no incluye la lectura desde el disco** y **no está medido en Windows ni en su equipo**. La diferencia entre filas se atribuye a la compilación JIT de Java; no se comprobó.
 
 ## Para el hito de interfaz
 
 - Llamar `Documents.open` justo después de iniciar sesión, antes de cualquier otra operación.
 - Sugerir borrar el archivo original tras adjuntarlo.
-- Mostrar de forma visible un respaldo fallido y los documentos faltantes (`Backups.missingDocuments`).
+- Mostrar de forma visible un respaldo fallido y los documentos faltantes o dañados (`Backups.missingOrDamagedDocuments`).
+- Permitir que la doctora **confirme que un documento se perdió**, para que la retención vuelva a funcionar.
 - Ver los documentos desde memoria, sin archivos temporales ni programas externos (RQ-27).
 
 ## Pendiente
