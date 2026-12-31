@@ -88,7 +88,7 @@ Con datos existentes se escribe `tmp\restauracion.pendiente`, se fuerza su escri
 ## Límites conocidos
 
 1. **En la carpeta elegida, un respaldo que no conste en la base no se borra** nunca: por ejemplo, el que se usó para restaurar (no contiene su propia fila), los posteriores a él y los de otra instalación. El hash registrado no se compara, porque exigiría leer el archivo: otro archivo con el mismo nombre y tamaño se trataría como el respaldo registrado. No se comprobó en Windows que listar, medir y borrar un archivo que está solo en la nube no lo descargue.
-2. **Documentos en claro en `tmp\`** desde que se prepara una restauración hasta que se confirma o descarta, o hasta el siguiente arranque. Lo resuelve P5. La verificación no los escribe.
+2. ~~Documentos en claro en `tmp\` al preparar una restauración.~~ Resuelto en P5: los documentos entran cifrados en el respaldo.
 3. Sayab **no sabe si OneDrive subió** el archivo. Tampoco se comprobó cómo sincroniza OneDrive un archivo nombrado con enlace duro.
 4. Si se corta la luz mientras se copia, puede quedar un `.sayabbak.part` en el destino. No tiene el nombre final y la retención no lo borra.
 5. Restaurar un respaldo antiguo devuelve la contraseña de entonces. Un respaldo no contiene su propia fila en `backups`.
