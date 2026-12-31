@@ -52,6 +52,7 @@
    - después se vuelve a verificar el archivo publicado;
    - el mismo archivo se guarda en `respaldos-locales\`.
 4. **Registro:** una fila en `backups` (destino, cifrado, resultado de la verificación) y `crear_respaldo` en la bitácora.
+   - **Documentos faltantes (D-036):** si falta el archivo de algún documento, el respaldo se publica igual, con `verificacion = 'incompleta'`, y cuenta como verificado para los avisos (§5). La aplicación informa cuántos faltan y el log solo anota la cantidad. Mientras falte alguno, la retención (§6) no borra ningún respaldo, ni en la carpeta elegida ni en `respaldos-locales\`, porque uno anterior puede tener la única copia.
 5. **Si falla:** aviso claro y no queda ningún archivo con el nombre final. El respaldo local se intenta aunque falle el de OneDrive.
 
 ## 5. Cuándo se respalda (U-C5-2)

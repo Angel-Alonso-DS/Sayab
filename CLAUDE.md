@@ -6,7 +6,7 @@ Sayab es una aplicación de escritorio para el consultorio de **una sola médica
 
 - `docs/ESPECIFICACION_FUNCIONAL_MVP.md` (v0.4): requisitos RQ-nn y RNF-nn. **Aprobados:** RQ-01 a RQ-28, RQ-15b y RQ-43. El resto sigue «Propuesto». Se implementan solo los que pida el hito en curso.
 - `docs/GUIA_VISUAL.md`: paleta, forma y composición. Es la autoridad visual (diseño oficial de Kanara).
-- `db/esquema_v3.sql` más `db/migracion_v4.sql` y `db/migracion_v5.sql` (desde P4): esquema vigente (v5). El v3 y las migraciones publicadas ya no se editan. `db/esquema_kanara_v2.sql` y `docs/COTEJO_ESQUEMA_KANARA_V2.md` quedan como referencia y no se modifican.
+- `db/esquema_v3.sql` más `db/migracion_v4.sql`, `db/migracion_v5.sql` y `db/migracion_v6.sql` (desde P5): esquema vigente (v6). El v3 y las migraciones publicadas ya no se editan. `db/esquema_kanara_v2.sql` y `docs/COTEJO_ESQUEMA_KANARA_V2.md` quedan como referencia y no se modifican.
 - `docs/DEFINICION_FUNCIONAL_BASE.md`: pantallas, glosario y flujos F-01 a F-04.
 - `docs/RECOMENDACION_STACK.md`: motivo del stack y criterios de la prueba de concepto. La prueba de concepto (P0) está en la rama `poc-javafx`, que es solo referencia.
 - El diseño, el alcance y las decisiones se aprueban en la conversación de orquestación (fuera de este repositorio). Aquí solo se implementa lo aprobado.
