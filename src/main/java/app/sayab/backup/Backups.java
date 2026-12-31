@@ -132,7 +132,7 @@ public final class Backups {
             throw new BackupException("No se pudo crear el respaldo.");
         }
         log().created();
-        folderFile.ifPresent(file -> retain(file, keys));
+        folderFile.ifPresent(this::retain);
         localFile.ifPresent(file -> rotateLocal(file, keys));
         LOG.info("Backup created");
         return new Result(folderFile, localFile, chosen.isPresent() && folderFile.isEmpty(),
@@ -186,21 +186,21 @@ public final class Backups {
                 || chosen.map(folder -> Files.exists(folder.resolve(name))).orElse(false);
     }
 
-    private void retain(Path created, OpenedKeys keys) {
+    private void retain(Path created) {
         try {
             Path folder = created.getParent();
-            List<Retention.Dated> own = OwnBackups.in(folder, keys);
+            List<Retention.Dated> own = OwnBackups.recorded(folder, log().inFolder());
             Set<Path> kept = Retention.keep(own, today(), clock.getZone());
             remove(own.stream().map(Retention.Dated::file)
                     .filter(file -> !kept.contains(file) && !file.equals(created)).toList());
-        } catch (IOException e) {
+        } catch (IOException | ClinicException e) {
             AppLog.failure(LOG, "Old backups not removed", e);
         }
     }
 
     private void rotateLocal(Path created, OpenedKeys keys) {
         try {
-            remove(OwnBackups.in(folders.localBackups(), keys).stream()
+            remove(OwnBackups.byHeader(folders.localBackups(), keys).stream()
                     .filter(dated -> !dated.file().equals(created))
                     .sorted(Comparator.comparing(Retention.Dated::created).reversed())
                     .skip(LOCAL_COPIES - 1)

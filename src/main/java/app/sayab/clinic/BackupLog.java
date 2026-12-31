@@ -3,6 +3,7 @@ package app.sayab.clinic;
 import app.sayab.db.Database;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /** What the backups read and write in the database (RQ-35, RQ-36). */
@@ -28,6 +29,10 @@ public final class BackupLog {
         }
     }
 
+    /** A backup that was verified in the chosen folder, as its row tells it. */
+    public record Recorded(String fileName, long size, Instant date) {
+    }
+
     private final Store store;
 
     BackupLog(Store store) {
@@ -49,6 +54,21 @@ public final class BackupLog {
     public void setFolder(String folder) {
         store.transaction(() -> store.update(
                 "UPDATE configuracion SET carpeta_respaldo = ?", folder));
+    }
+
+    /**
+     * The backups that reached the chosen folder. Only the name of each file is given: the
+     * folder may since have moved, or the data may come from another computer.
+     */
+    public List<Recorded> inFolder() {
+        return store.read(() -> store.list("SELECT ruta_archivo, tamano_bytes, fecha"
+                + " FROM backups WHERE destino = ? AND verificacion = 'correcta'",
+                r -> {
+                    String path = r.getString(1);
+                    int separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+                    return new Recorded(path.substring(separator + 1), r.getLong(2),
+                            Store.stamp(r.getString(3)));
+                }, Destination.FOLDER.code));
     }
 
     /** A verified backup at its destination. */

@@ -1,12 +1,16 @@
 package app.sayab.backup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import app.sayab.clinic.Profile;
 import app.sayab.security.Access;
 import app.sayab.security.Session;
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -16,6 +20,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** P4-07. */
@@ -106,6 +111,80 @@ class RetentionTest extends BackupTestBase {
                 + " AND entidad_id IS NOT NULL"));
         assertEquals(List.of(name("2026-03-09"), name("2026-03-11")),
                 names(folders.localBackups()));
+    }
+
+    /** Every file of the folder loses the permission to be read. */
+    private static void forbidReading(Path folder) throws IOException {
+        for (String name : names(folder)) {
+            Files.setPosixFilePermissions(folder.resolve(name), Set.of());
+        }
+    }
+
+    @Test
+    void p407TheChosenFolderIsAppliedWithoutOpeningAnyFile() throws Exception {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "permissions to read cannot be removed on this system");
+        nineDays();
+        forbidReading(chosen);
+        // Control: the files really cannot be read.
+        assertThrows(IOException.class,
+                () -> Files.readAllBytes(chosen.resolve(name("2026-03-09"))));
+
+        backUp();
+
+        List<String> expected = new ArrayList<>();
+        for (String day : List.of("04", "05", "06", "07", "08", "09", "11")) {
+            expected.add(name("2026-03-" + day));
+        }
+        assertEquals(expected, names(chosen));
+    }
+
+    /** The same on any system: what a file holds plays no part, only its name and size. */
+    @Test
+    void p407TheChosenFolderIsAppliedByNameAndSize() throws Exception {
+        nineDays();
+        // The two oldest that are left: both are due after two more days of backups.
+        Path first = chosen.resolve(name("2026-03-03"));
+        Path second = chosen.resolve(name("2026-03-04"));
+        Files.write(first, new byte[(int) Files.size(first)]);
+        Files.write(second, new byte[(int) Files.size(second) + 1]);
+
+        backUp();
+        clock.advance(Duration.ofDays(1));
+        backUp();
+
+        assertFalse(Files.exists(first), "same size: still the recorded backup");
+        assertTrue(Files.exists(second), "other size: not the recorded backup");
+    }
+
+    @Test
+    void p407AfterRestoringTheFormerBackupsOfItsDatabaseAreRecognized() throws Exception {
+        clock.advance(Duration.ofDays(-10));
+        backUp();
+        clock.advance(Duration.ofDays(1));
+        backUp();
+        clock.advance(Duration.ofDays(1));
+        Path restoredFrom = newest();
+        session.close();
+        try (Restore.Prepared prepared = new Restore(folders, clock)
+                .withPassword(restoredFrom, PASSWORD.toCharArray())) {
+            prepared.commit();
+        }
+        session = access.login(USER, PASSWORD.toCharArray());
+        backups = new Backups(session, folders, clock);
+
+        for (int i = 0; i < 7; i++) {
+            clock.advance(Duration.ofDays(1));
+            backUp();
+        }
+
+        // 1 and 2 March are recorded and are removed. The one restored from, of the 3rd, is
+        // not in its own database, so it stays.
+        List<String> expected = new ArrayList<>();
+        for (String day : List.of("03", "04", "05", "06", "07", "08", "09", "10")) {
+            expected.add(name("2026-03-" + day));
+        }
+        assertEquals(expected, names(chosen));
     }
 
     @Test
