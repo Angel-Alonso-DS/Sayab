@@ -94,7 +94,7 @@
 
 | ID | Decisión | Recomendación |
 |---|---|---|
-| U-C5-1 | Retención | 7 recientes y 1 mensual durante 12 meses; Sayab borra solo sus propios respaldos antiguos |
+| U-C5-1 | Retención | El más reciente de cada uno de los últimos 7 días con respaldo y de los últimos 12 meses naturales (D-034); Sayab borra solo sus propios respaldos antiguos |
 | U-C5-2 | Momento del respaldo automático | Al cerrar y al primer bloqueo por inactividad del día |
 | U-C5-3 | Copia local adicional | Sí: los 2 más recientes en `%LOCALAPPDATA%` (protege ante una base dañada, no ante la pérdida del disco) |
 | U-C5-4 | Restaurar sobre datos existentes | Mover los actuales a una carpeta aparte, nunca borrarlos |
