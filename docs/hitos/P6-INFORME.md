@@ -18,6 +18,11 @@ Rama `hito/p6-interfaz-base`. Plan aprobado en D-039. **Estado: implementado y c
 | Prototipo separado | `-Pprototype=true`: raíz `Sayab-Prototipo` (Linux `sayab-prototipo`), título «Sayab (prototipo)» y franja «Prototipo: no capture pacientes reales». Sin la propiedad se compila la versión normal. |
 | «Terminando el respaldo…» | En el bloqueo, si el desbloqueo espera al respaldo. |
 
+**Ajustes posteriores**
+
+- D-040: RQ-32, RQ-33, RQ-35, RQ-36 y RQ-41 quedan en la lista de aprobados de `CLAUDE.md` y de la especificación.
+- La ficha de un paciente con «datos incompletos» tiene «Completar datos»: abre el formulario de alta con lo ya guardado y llama a `Patients.complete` (RQ-02). El aviso de duplicado excluye al propio paciente.
+
 ## 3. Criterios
 
 «Cumplido (T)» se refiere a Linux. Las partes P quedan pendientes (§6).
@@ -32,7 +37,7 @@ Rama `hito/p6-interfaz-base`. Plan aprobado en D-039. **Estado: implementado y c
 | P6-06 | T cumplida; P pendiente | `p606*`. El guardado de borrador se prueba con un objeto simulado: no hay editor de notas hasta P7. |
 | P6-07 | Cumplido (T), con el límite de §7 | `p607*`, `WindowTest.p607AndP614*` |
 | P6-08 | T cumplida; I pendiente | `ScreenModelsTest.p608*` |
-| P6-09 | T cumplida; P pendiente | `p609*` |
+| P6-09 | T cumplida; P pendiente | `p609*`, incluido completar los datos de un paciente incompleto |
 | P6-10 | Cumplido (T) | `AgendaLayoutTest`, `ScreenModelsTest.p610*`, `WindowTest.p610*` |
 | P6-11 | T cumplida; P pendiente | `p611*` |
 | P6-12 | T cumplida; I pendiente | `StyleTest.p612*` (contraste ≥ 4.5:1 y tachado) |
@@ -45,9 +50,9 @@ Rama `hito/p6-interfaz-base`. Plan aprobado en D-039. **Estado: implementado y c
 ## 4. Evidencias
 
 ```
-nix develop -c ./gradlew clean check                        BUILD SUCCESSFUL · 227 pruebas, 0 fallas, 0 omitidas
+nix develop -c ./gradlew clean check                        BUILD SUCCESSFUL · 228 pruebas, 0 fallas, 0 omitidas
 nix develop -c ./gradlew clean check jpackageInput -Pprototype=true     BUILD SUCCESSFUL
-nix develop -c ./gradlew screenshots                        BUILD SUCCESSFUL · 35 capturas
+nix develop -c ./gradlew screenshots                        BUILD SUCCESSFUL · 39 capturas
 ```
 
 Además, en Linux: `jpackage --type app-image` con los módulos del flujo y arranque de 15 s sin pantalla y con datos temporales; creó `logs/sayab.log` y `sayab.lock`, sin errores. No sustituye a la prueba en Windows.
@@ -61,7 +66,7 @@ Además, en Linux: `jpackage --type app-image` con los módulos del flujo y arra
 
 ## 5. Capturas
 
-`docs/hitos/capturas-p6/`, con datos ficticios, a 1280×832 y 1280×672: primer arranque, restaurar, datos de la médica, código, carpeta, Inicio, Pacientes, alta, resumen, agenda (semana y día), detalle, agendar, bloqueo, cierre con problema, inicio de sesión, recuperación; y `00-prototipo` con la franja. Se generan en Linux (DejaVu Sans); en Windows la fuente es la del sistema.
+`docs/hitos/capturas-p6/`, con datos ficticios, a 1280×832 y 1280×672: primer arranque, restaurar, datos de la médica, código, carpeta, Inicio, Pacientes, alta, resumen, resumen con datos incompletos, completar datos, agenda (semana y día), detalle, agendar, bloqueo, cierre con problema, inicio de sesión, recuperación; y `00-prototipo` con la franja. Se generan en Linux (DejaVu Sans); en Windows la fuente es la del sistema.
 
 ## 6. Pruebas manuales en Windows 11 (P6-16)
 
@@ -72,7 +77,7 @@ Con el artefacto `sayab-prototipo-installer` (o `sayab-prototipo-app-image`) de 
 3. «Empezar desde cero»: nombre y cédula ficticios; pruebe una contraseña corta (debe explicarlo) y luego una válida.
 4. Anote el código. Escriba mal un grupo (no avanza) y luego bien.
 5. Carpeta de respaldo: anote si propone una dentro de OneDrive. Úsela.
-6. Pacientes → Registrar: uno completo y uno con solo nombre y teléfono. Repita nombre y teléfono: debe advertir antes de guardar.
+6. Pacientes → Registrar: uno completo y uno con solo nombre y teléfono. Repita nombre y teléfono: debe advertir antes de guardar. En el incompleto, «Completar datos»: el formulario trae nombre y teléfono; al guardar completo deja de decir «Datos incompletos».
 7. Busque sin acentos un nombre con acento. Archive un paciente con cita, véalo en «Archivados» y desarchívelo.
 8. Agenda: clic en un hueco (hora redondeada a 10 min), agende; intente otra encimada (debe rechazarla); reprograme, cancele, marque «No se presentó» y «Realizada». Arrastrar no debe mover nada. Revise Semana y Día.
 9. Deje un alta a medias y espere 10 minutos: debe quedar solo el bloqueo; al desbloquear sigue lo escrito. Repita suspendiendo el equipo más de 10 minutos.
@@ -92,5 +97,5 @@ Con el artefacto `sayab-prototipo-installer` (o `sayab-prototipo-app-image`) de 
 - El prototipo va sin firma (firma e instalador con asistente: P9).
 - La guarda de hilo cubre las entradas de las capas; no detecta un acceso directo a archivos escrito en la interfaz.
 - El teclado y el ratón dentro de un calendario o lista desplegada no reinician la cuenta de 10 minutos.
-- RQ-03 (editar datos, P-07) pasa a P7; por lo mismo, en P6 no se completa un paciente con «datos incompletos».
+- RQ-03 (editar datos, P-07) pasa a P7. Un paciente con «datos incompletos» sí se completa desde su ficha (RQ-02).
 - Como Perfil llega en P8, tras recuperar el acceso solo se avisa de que conviene generar un código nuevo.
