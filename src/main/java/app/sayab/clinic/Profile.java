@@ -34,14 +34,18 @@ public final class Profile {
         });
     }
 
+    /** Logs {@code editar_perfil} if the name or the licence changed (D-028). */
     public void updateDoctor(Doctor doctor) {
         require(doctor);
         store.transaction(() -> {
-            if (store.update("UPDATE usuario SET nombre = ?, cedula_profesional = ?,"
-                    + " actualizado_en = ?",
-                    doctor.name().strip(), doctor.licence().strip(), store.now()) == 0) {
-                throw new ClinicException.ProfileRequired();
+            Doctor current = doctor().orElseThrow(ClinicException.ProfileRequired::new);
+            Doctor changed = new Doctor(doctor.name().strip(), doctor.licence().strip());
+            if (current.equals(changed)) {
+                return null;
             }
+            store.update("UPDATE usuario SET nombre = ?, cedula_profesional = ?,"
+                    + " actualizado_en = ?", changed.name(), changed.licence(), store.now());
+            store.audit("editar_perfil", store.instant());
             return null;
         });
     }

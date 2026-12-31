@@ -88,12 +88,16 @@ final class Store {
 
     /** Now in UTC, in the format of the record timestamps. */
     String now() {
-        return STAMP.format(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
+        return stamp(clock.instant());
     }
 
     /** The local date of the clock. */
     LocalDate today() {
         return LocalDate.now(clock);
+    }
+
+    static String stamp(Instant instant) {
+        return STAMP.format(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
     }
 
     /** A record timestamp, stored in UTC. */
@@ -188,11 +192,25 @@ final class Store {
     }
 
     void audit(String action, String entity, long id, String field) throws SQLException {
+        log(action, entity, id, field, now());
+    }
+
+    /** A row of the audit log about no record in particular, as of {@code when}. */
+    void audit(String action, Instant when) throws SQLException {
+        log(action, null, null, null, stamp(when));
+    }
+
+    private void log(String action, String entity, Long id, String field, String date)
+            throws SQLException {
         if (optional("SELECT 1 FROM usuario", result -> true).isEmpty()) {
             throw new ClinicException.ProfileRequired();
         }
         update("INSERT INTO registro_actividad (accion, entidad, entidad_id, campo, fecha)"
-                + " VALUES (?, ?, ?, ?, ?)", action, entity, id, field, now());
+                + " VALUES (?, ?, ?, ?, ?)", action, entity, id, field, date);
+    }
+
+    Instant instant() {
+        return clock.instant();
     }
 
     /** The messages of the triggers become domain errors. Only class and code are logged. */

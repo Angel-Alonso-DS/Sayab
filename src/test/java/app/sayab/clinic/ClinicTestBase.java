@@ -38,7 +38,7 @@ abstract class ClinicTestBase {
 
     @BeforeEach
     void openClinic() throws Exception {
-        database = Database.create(directory.resolve(Database.FILE_NAME), TestData.password());
+        database = Database.create(directory.resolve(Database.FILE_NAME), TestData.databaseKey());
         clinic = new Clinic(database, CLOCK);
         clinic.profile().createDoctor(
                 new Profile.Doctor("Médica Prueba", "CEDULA-PRUEBA-000"));

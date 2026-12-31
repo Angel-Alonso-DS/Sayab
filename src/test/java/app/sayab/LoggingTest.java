@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.backup.BackupService;
 import app.sayab.db.Database;
+import app.sayab.security.TestKeys;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Statement;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -27,6 +29,7 @@ class LoggingTest {
 
     private final StringBuilder errorMessages = new StringBuilder();
     private int failures;
+    private byte[] key;
 
     @TempDir
     Path directory;
@@ -70,6 +73,7 @@ class LoggingTest {
                 "TEXTO-NUEVO-CLINICO", "Prueba 01", "555-000-0001");
         for (String captured : List.of(appLog, records.toString(StandardCharsets.UTF_8),
                 console.toString(StandardCharsets.UTF_8), errorMessages.toString())) {
+            assertFalse(captured.contains(HexFormat.of().formatHex(key)), "database key");
             for (String text : forbidden) {
                 assertFalse(captured.contains(text), text);
             }
@@ -82,8 +86,11 @@ class LoggingTest {
         Path databaseFile = data.resolve(Database.FILE_NAME);
         Path backup = directory.resolve("copia.sayabbak");
         char[] wrong = "clave-equivocada".toCharArray();
+        key = TestKeys.install(data, TestData.password());
+        byte[] wrongKey = key.clone();
+        wrongKey[0] ^= 1;
 
-        try (Database database = TestData.seeded(data);
+        try (Database database = TestData.seeded(data, key);
                 Statement statement = database.connection().createStatement()) {
             fails(() -> statement.executeUpdate(
                     "UPDATE notas SET diagnostico = 'TEXTO-NUEVO-CLINICO' WHERE id = 1"));
@@ -98,7 +105,7 @@ class LoggingTest {
                     "INSERT INTO notas (paciente_id, tipo, diagnostico)"
                             + " VALUES (999, 'subsecuente', 'TEXTO-NUEVO-CLINICO')"));
         }
-        fails(() -> Database.open(databaseFile, wrong));
+        fails(() -> Database.open(databaseFile, wrongKey));
         BackupService.create(data, backup, TestData.password());
         fails(() -> BackupService.verify(backup, wrong));
         fails(() -> BackupService.restore(backup, data, TestData.password()));

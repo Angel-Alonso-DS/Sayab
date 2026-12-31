@@ -166,6 +166,10 @@ class PatientsTest extends ClinicTestBase {
         assertEquals("Médica Prueba", clinic.profile().doctor().orElseThrow().name());
         clinic.profile().updateDoctor(new Profile.Doctor("Médica Dos", "CEDULA-PRUEBA-001"));
         assertEquals("CEDULA-PRUEBA-001", clinic.profile().doctor().orElseThrow().licence());
+        // Saving the same data again is not a change (P3-11).
+        clinic.profile().updateDoctor(
+                new Profile.Doctor(" Médica Dos ", "CEDULA-PRUEBA-001"));
+        assertEquals(List.of("editar_perfil|null|null|-|"), audit());
         refused(ClinicException.NotAllowed.class, () -> clinic.profile()
                 .createDoctor(new Profile.Doctor("Otra", "X")));
         refused(ClinicException.MissingData.class, () -> clinic.profile()
