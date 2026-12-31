@@ -18,6 +18,8 @@ result-*
 respaldos/
 documentos/
 *.sayabbak
+sayab.keys*
+sayab.attempts*
 
 # Datos de la app aunque se guarden en otra carpeta del repositorio
 documents/
