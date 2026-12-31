@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -148,6 +149,33 @@ public final class Documents {
             AppLog.failure(LOG, "Document not readable", e);
             throw new DocumentException("No se pudo leer el documento.");
         }
+    }
+
+    /**
+     * How many documents, withdrawn ones included, have their file missing or damaged: every
+     * block is authenticated and the hash compared. It reads all the documents, so its time
+     * grows with their size; it is not for the thread of the interface.
+     */
+    public static int countMissingOrDamaged(Session session, DataFolders folders) {
+        Path folder = folders.data().resolve(DataFolders.DOCUMENTS);
+        int count = 0;
+        for (Map.Entry<String, String> row
+                : session.clinic().documentLog().hashes().entrySet()) {
+            boolean intact = false;
+            try {
+                Path file = folder.resolve(row.getKey());
+                intact = DocumentFile.NAME.matcher(row.getKey()).matches()
+                        && Files.isRegularFile(file)
+                        && DocumentFile.isIntact(file, session, row.getValue());
+            } catch (IOException e) {
+                // What cannot be read now is not known to be good.
+                AppLog.failure(LOG, "Document not readable", e);
+            }
+            if (!intact) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** The file is kept. */

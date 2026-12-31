@@ -95,7 +95,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
         }
         assertEquals(7, files(chosenFolder).size());
         assertEquals(2, files(folders.localBackups()).size());
-        assertEquals(0, backups.missingDocuments());
+        assertEquals(0, backups.missingOrDamagedDocuments());
 
         // One of them withdrawn: its file counts too.
         Path one = stored(first);
@@ -104,7 +104,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
         byte[] otherBytes = Files.readAllBytes(other);
         Files.delete(one);
         Files.delete(other);
-        assertEquals(2, backups.missingDocuments());
+        assertEquals(2, backups.missingOrDamagedDocuments());
         List<String> folder = names(chosenFolder);
         List<String> local = names(folders.localBackups());
         List<String> deletions = deletions();
@@ -135,7 +135,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
         }
         try (var restored = new Access(target.data(), clock)
                 .login(USER, PASSWORD.toCharArray())) {
-            assertEquals(2, new Backups(restored, target, clock).missingDocuments());
+            assertEquals(2, new Backups(restored, target, clock).missingOrDamagedDocuments());
         }
 
         Files.write(one, oneBytes);
@@ -143,11 +143,75 @@ class DocumentsBackupTest extends DocumentsTestBase {
         nextDay();
         backUp();
 
-        assertEquals(0, backups.missingDocuments());
+        assertEquals(0, backups.missingOrDamagedDocuments());
         assertEquals(List.of("carpeta|correcta|completado|", "local|correcta|completado|"),
                 lastRows());
         assertEquals(7, files(chosenFolder).size());
         assertEquals(2, files(folders.localBackups()).size());
+    }
+
+    @Test
+    void d037ADamagedDocumentCountsAsMissing() throws Exception {
+        long id = documents.attach(chosen(ORIGINAL, pdf(2_500_000)), patient);
+        for (int i = 0; i < 9; i++) {
+            backUp();
+            nextDay();
+        }
+        Path file = stored(id);
+        byte[] good = Files.readAllBytes(file);
+        byte[] altered = good.clone();
+        altered[altered.length / 2] ^= 1;
+        Files.write(file, altered);
+        assertEquals(1, backups.missingOrDamagedDocuments());
+        List<String> folder = names(chosenFolder);
+        List<String> local = names(folders.localBackups());
+        List<String> deletions = deletions();
+
+        backUp();
+
+        assertEquals(List.of("carpeta|incompleta|completado|", "local|incompleta|completado|"),
+                lastRows());
+        assertTrue(names(chosenFolder).containsAll(folder));
+        assertEquals(folder.size() + 1, files(chosenFolder).size());
+        assertTrue(names(folders.localBackups()).containsAll(local));
+        assertEquals(deletions, deletions());
+
+        Files.write(file, good);
+        nextDay();
+        backUp();
+
+        assertEquals(0, backups.missingOrDamagedDocuments());
+        assertEquals(List.of("carpeta|correcta|completado|", "local|correcta|completado|"),
+                lastRows());
+        assertEquals(7, files(chosenFolder).size());
+        assertEquals(2, files(folders.localBackups()).size());
+    }
+
+    @Test
+    void d037AnAuthenticFileWithAnotherHashCountsToo() throws Exception {
+        documents.attach(chosen(ORIGINAL, pdf(100)), patient);
+        assertEquals(0, backups.missingOrDamagedDocuments());
+        // Only possible by removing the trigger first.
+        sql("DROP TRIGGER trg_documentos_update");
+        sql("UPDATE documentos SET hash_integridad = '" + "0".repeat(64) + "'");
+
+        assertEquals(1, backups.missingOrDamagedDocuments());
+    }
+
+    /** The time is for the report of the milestone: nothing is asserted about it. */
+    @Test
+    void d037TimeToCheck200Megabytes() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            documents.attach(chosen(ORIGINAL, pdf(Documents.MAX_SIZE)), patient);
+        }
+        long start = System.nanoTime();
+        assertEquals(0, backups.missingOrDamagedDocuments());
+        long checked = System.nanoTime();
+        backUp();
+        long end = System.nanoTime();
+
+        System.out.println("check-ms " + (checked - start) / 1_000_000
+                + " backup-ms " + (end - checked) / 1_000_000);
     }
 
     @Test

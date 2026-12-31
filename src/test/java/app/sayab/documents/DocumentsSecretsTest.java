@@ -62,7 +62,7 @@ class DocumentsSecretsTest extends DocumentsTestBase {
         String appLog = Files.readString(folders.logs().resolve(AppLog.FILE_NAME));
         assertTrue(appLog.contains("moved to quarantine: 1"), "control");
         assertTrue(appLog.contains("Chosen file not readable"), "control");
-        assertTrue(appLog.contains("Documents missing from the backup: 1"), "control");
+        assertTrue(appLog.contains("Documents missing or damaged: 1"), "control");
         for (String captured : List.of(appLog, records.toString(StandardCharsets.UTF_8),
                 console.toString(StandardCharsets.UTF_8), String.join("\n", seen))) {
             for (String secret : secrets) {

@@ -4,6 +4,7 @@ import app.sayab.AppLog;
 import app.sayab.clinic.BackupLog;
 import app.sayab.clinic.ClinicException;
 import app.sayab.db.Database;
+import app.sayab.documents.Documents;
 import app.sayab.security.OpenedKeys;
 import app.sayab.security.Session;
 import java.io.IOException;
@@ -124,7 +125,9 @@ public final class Backups {
         Path built = work.resolve("respaldo.sayabbak");
         Archive.write(built, BackupFormat.Header.of(now, Database.SCHEMA_VERSION,
                 keys.keyFile()), keys, copy, folders.data());
-        int missing = verify(built, keys, work);
+        // The documents are authenticated too (D-037). Their files are written once, so these
+        // are the bytes that went into the backup.
+        int missing = Math.max(verify(built, keys, work), missingOrDamagedDocuments());
         Archive.Digest digest;
         try (InputStream in = Files.newInputStream(built)) {
             digest = Archive.copy(in, OutputStream.nullOutputStream());
@@ -146,8 +149,8 @@ public final class Backups {
             folderFile.ifPresent(this::retain);
             localFile.ifPresent(file -> rotateLocal(file, keys));
         } else {
-            // An older backup may hold the only copy of a lost file: nothing is removed.
-            LOG.warning("Documents missing from the backup: " + missing);
+            // An older backup may hold the only good copy of a file: nothing is removed.
+            LOG.warning("Documents missing or damaged: " + missing);
         }
         LOG.info("Backup created");
         return new Result(folderFile, localFile, chosen.isPresent() && folderFile.isEmpty(),
@@ -245,14 +248,11 @@ public final class Backups {
     }
 
     /**
-     * The documents whose file is missing now. While there is any, backups are marked as
-     * incomplete and no former one is removed.
+     * The documents whose file is missing or damaged now. While there is any, backups are marked
+     * as incomplete and no former one is removed. It reads every document.
      */
-    public int missingDocuments() {
-        Path documents = folders.data().resolve(DataFolders.DOCUMENTS);
-        return (int) session.clinic().documentLog().fileNames().stream()
-                .filter(name -> !Files.isRegularFile(documents.resolve(name)))
-                .count();
+    public int missingOrDamagedDocuments() {
+        return Documents.countMissingOrDamaged(session, folders);
     }
 
     /** Closing the application always calls for a backup (§5). */

@@ -3,8 +3,10 @@ package app.sayab.clinic;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** The rows of the documents and their audit (RQ-26, RQ-28). */
@@ -91,6 +93,16 @@ public final class DocumentLog {
     public Set<String> fileNames() {
         return store.read(() -> new HashSet<>(
                 store.list("SELECT ruta_archivo FROM documentos", r -> r.getString(1))));
+    }
+
+    /** The hash that the plaintext of each file must have, withdrawn documents included. */
+    public Map<String, String> hashes() {
+        return store.read(() -> {
+            Map<String, String> hashes = new HashMap<>();
+            store.list("SELECT ruta_archivo, coalesce(hash_integridad, '') FROM documentos",
+                    r -> hashes.put(r.getString(1), r.getString(2)));
+            return hashes;
+        });
     }
 
     private static Entry entry(ResultSet r) throws SQLException {

@@ -3,6 +3,7 @@ package app.sayab.backup;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.sayab.documents.Documents;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,6 +19,12 @@ class MemoryTest extends BackupTestBase {
 
     @Test
     void p409TheBackupIsNeverHeldWholeInMemory() throws Exception {
+        // A document of the largest size, more than the heap: the check of D-037 streams it.
+        byte[] document = new byte[Documents.MAX_SIZE];
+        System.arraycopy("%PDF-".getBytes(StandardCharsets.US_ASCII), 0, document, 0, 5);
+        // Attached first: opening the documents sets aside any file without a row.
+        Documents.open(session, folders)
+                .attach(Files.write(temporary.resolve("grande.pdf"), document), 1);
         try (OutputStream out =
                 Files.newOutputStream(folders.data().resolve("documents/grande.bin"))) {
             byte[] block = random(1 << 20);
@@ -41,6 +48,7 @@ class MemoryTest extends BackupTestBase {
         List<String> lines = Files.readAllLines(output, StandardCharsets.UTF_8);
         assertEquals(0, process.exitValue(), lines.toString());
         assertTrue(lines.contains("whole file does not fit"), lines.toString());
+        assertTrue(lines.contains("damaged 0"), lines.toString());
         assertEquals(MEGABYTES * (1L << 20),
                 Files.size(foldersAt(target).data().resolve("documents/grande.bin")));
     }

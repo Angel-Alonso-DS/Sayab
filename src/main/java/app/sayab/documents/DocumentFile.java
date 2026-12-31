@@ -96,10 +96,55 @@ final class DocumentFile {
      */
     static byte[] read(Path file, Session session, String expectedHash, int maxSize)
             throws IOException, DocumentException {
-        String name = file.getFileName().toString();
         byte[] content = null;
         boolean verified = false;
-        try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+        try (InputStream plain = open(file, session)) {
+            content = plain.readNBytes(maxSize + 1);
+            if (content.length > maxSize || !HexFormat.of()
+                    .formatHex(sha256().digest(content)).equals(expectedHash)) {
+                throw DocumentException.damaged();
+            }
+            verified = true;
+            return content;
+        } catch (DamagedContent e) {
+            throw DocumentException.damaged();
+        } finally {
+            if (!verified && content != null) {
+                Arrays.fill(content, (byte) 0);
+            }
+        }
+    }
+
+    /**
+     * The same checks as {@link #read} without holding the document: it goes through memory a
+     * block at a time and nothing of it is kept.
+     */
+    static boolean isIntact(Path file, Session session, String expectedHash) throws IOException {
+        MessageDigest digest = sha256();
+        byte[] buffer = new byte[64 * 1024];
+        try (InputStream plain = open(file, session)) {
+            for (int read = plain.read(buffer); read >= 0; read = plain.read(buffer)) {
+                digest.update(buffer, 0, read);
+            }
+        } catch (DamagedContent | DocumentException e) {
+            return false;
+        } finally {
+            Arrays.fill(buffer, (byte) 0);
+        }
+        return HexFormat.of().formatHex(digest.digest()).equals(expectedHash);
+    }
+
+    private static final class DamagedContent extends IOException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /** The plaintext of a file whose header is that of its name. */
+    private static InputStream open(Path file, Session session)
+            throws IOException, DocumentException {
+        String name = file.getFileName().toString();
+        InputStream in = new BufferedInputStream(Files.newInputStream(file));
+        boolean opened = false;
+        try {
             byte[] header = in.readNBytes(HEADER_LENGTH);
             if (header.length != HEADER_LENGTH) {
                 throw DocumentException.damaged();
@@ -118,23 +163,17 @@ final class DocumentFile {
                 throw DocumentException.damaged();
             }
             byte[] key = session.documentFileKey(salt);
-            try (InputStream plain = BlockStreams.decrypting(in, key, header,
-                    () -> new IOException("Damaged document"))) {
-                content = plain.readNBytes(maxSize + 1);
-            } catch (IOException e) {
-                throw DocumentException.damaged();
+            try {
+                InputStream plain =
+                        BlockStreams.decrypting(in, key, header, DamagedContent::new);
+                opened = true;
+                return plain;
             } finally {
                 Arrays.fill(key, (byte) 0);
             }
-            if (content.length > maxSize || !HexFormat.of()
-                    .formatHex(sha256().digest(content)).equals(expectedHash)) {
-                throw DocumentException.damaged();
-            }
-            verified = true;
-            return content;
         } finally {
-            if (!verified && content != null) {
-                Arrays.fill(content, (byte) 0);
+            if (!opened) {
+                in.close();
             }
         }
     }
