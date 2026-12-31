@@ -22,6 +22,7 @@
   - `datos\`: la base, `sayab.keys`, `sayab.keys.2`, `sayab.attempts` y `documents\`;
   - `respaldos-locales\`: los dos respaldos más recientes (U-C5-3);
   - `tmp\`: los temporales, en el mismo disco que los datos;
+  - `cuarentena\`: los archivos de `documents\` que quedaron sin fila en la base (D-035). Es hermana de `datos\`: sobrevive a una restauración y no entra en los respaldos;
   - `logs\`.
 - `%LOCALAPPDATA%` no lo redirige OneDrive, a diferencia de Documentos y Escritorio.
 - La carpeta de respaldo la elige la doctora en el primer arranque. Se propone `%OneDrive%\Sayab Respaldos` si existe.
