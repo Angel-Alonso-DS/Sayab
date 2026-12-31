@@ -22,6 +22,7 @@
   - `datos\`: la base, `sayab.keys`, `sayab.keys.2`, `sayab.attempts` y `documents\`;
   - `respaldos-locales\`: los dos respaldos más recientes (U-C5-3);
   - `tmp\`: los temporales, en el mismo disco que los datos;
+  - `cuarentena\`: los archivos de `documents\` que quedaron sin fila en la base (D-035). Es hermana de `datos\`: sobrevive a una restauración y no entra en los respaldos;
   - `logs\`.
 - `%LOCALAPPDATA%` no lo redirige OneDrive, a diferencia de Documentos y Escritorio.
 - La carpeta de respaldo la elige la doctora en el primer arranque. Se propone `%OneDrive%\Sayab Respaldos` si existe.
@@ -51,6 +52,7 @@
    - después se vuelve a verificar el archivo publicado;
    - el mismo archivo se guarda en `respaldos-locales\`.
 4. **Registro:** una fila en `backups` (destino, cifrado, resultado de la verificación) y `crear_respaldo` en la bitácora.
+   - **Documentos faltantes o dañados (D-036, D-037):** cada documento se autentica por bloques y se compara su hash, en streaming. Si el archivo de alguno falta o está dañado, el respaldo se publica igual, con `verificacion = 'incompleta'`, y cuenta como verificado para los avisos (§5). La aplicación informa cuántos son y el log solo anota la cantidad. Mientras haya alguno, la retención (§6) no borra ningún respaldo, ni en la carpeta elegida ni en `respaldos-locales\`, porque uno anterior puede tener la única copia.
 5. **Si falla:** aviso claro y no queda ningún archivo con el nombre final. El respaldo local se intenta aunque falle el de OneDrive.
 
 ## 5. Cuándo se respalda (U-C5-2)

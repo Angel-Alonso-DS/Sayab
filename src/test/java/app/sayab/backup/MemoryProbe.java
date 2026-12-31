@@ -26,6 +26,7 @@ public final class MemoryProbe {
             Backups backups = new Backups(session, folders, clock);
             backups.chooseFolder(Path.of(args[2]));
             backup = backups.create(BackupLog.Kind.MANUAL).folderFile().orElseThrow();
+            System.out.println("damaged " + backups.missingOrDamagedDocuments());
         }
         Restore restore = new Restore(BackupTestBase.foldersAt(Path.of(args[1])), clock);
         try (Restore.Prepared prepared =

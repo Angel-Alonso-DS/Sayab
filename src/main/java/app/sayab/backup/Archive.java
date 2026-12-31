@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import java.util.zip.Deflater;
@@ -91,8 +92,10 @@ final class Archive {
      * Reads a whole backup, authenticating every block, and checks it against its manifest and
      * that its database opens. The files are written into {@code into}: all of them to restore,
      * or only the database to verify.
+     *
+     * @return how many documents of that database have no file in the backup
      */
-    static void extract(Path backup, OpenedKeys keys, Path into, boolean everything)
+    static int extract(Path backup, OpenedKeys keys, Path into, boolean everything)
             throws IOException {
         Map<String, String> found = new HashMap<>();
         String manifest = null;
@@ -138,11 +141,12 @@ final class Archive {
             throw BackupException.damaged();
         }
         check(manifest, found);
-        checkDatabase(into.resolve(Database.FILE_NAME), keys);
+        int missing = checkDatabase(into.resolve(Database.FILE_NAME), keys, found.keySet());
         if (everything) {
             Files.createDirectories(into.resolve(DataFolders.DOCUMENTS));
             Files.copy(into.resolve(KEYS), into.resolve(KEYS_COPY));
         }
+        return missing;
     }
 
     /** Only the three kinds of files, and never outside the folder. */
@@ -175,13 +179,30 @@ final class Archive {
         }
     }
 
-    static void checkDatabase(Path file, OpenedKeys keys) throws IOException {
+    /**
+     * The database opens and is whole. Returns how many of the documents it lists are not among
+     * the files.
+     */
+    private static int checkDatabase(Path file, OpenedKeys keys, Set<String> found)
+            throws IOException {
         byte[] key = keys.databaseKey();
         try (Database database = Database.open(file, key);
-                Statement statement = database.connection().createStatement();
-                ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
-            if (!result.next() || !"ok".equals(result.getString(1))) {
-                throw new BackupException("La base del respaldo está dañada.");
+                Statement statement = database.connection().createStatement()) {
+            try (ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
+                if (!result.next() || !"ok".equals(result.getString(1))) {
+                    throw new BackupException("La base del respaldo está dañada.");
+                }
+            }
+            // Withdrawn documents too: their files are kept.
+            try (ResultSet result =
+                    statement.executeQuery("SELECT ruta_archivo FROM documentos")) {
+                int missing = 0;
+                while (result.next()) {
+                    if (!found.contains(DataFolders.DOCUMENTS + '/' + result.getString(1))) {
+                        missing++;
+                    }
+                }
+                return missing;
             }
         } catch (SQLException e) {
             throw new BackupException("La base del respaldo no se puede abrir.");
@@ -201,7 +222,8 @@ final class Archive {
                 if (Files.isSymbolicLink(path)) {
                     throw new BackupException("La carpeta de documentos tiene un enlace.");
                 }
-                if (Files.isRegularFile(path)) {
+                // A .part file is a document still being written, or what a cut left of one.
+                if (Files.isRegularFile(path) && !path.toString().endsWith(".part")) {
                     String name = dataDirectory.relativize(path).toString().replace('\\', '/');
                     if (name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0) {
                         throw new BackupException("Hay un documento con un nombre no válido.");

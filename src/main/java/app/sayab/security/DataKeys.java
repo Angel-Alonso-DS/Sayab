@@ -9,6 +9,7 @@ final class DataKeys {
     static final String DOCUMENTS = "sayab:v1:documents";
     static final String BACKUPS = "sayab:v1:backups";
     static final String KEY_FILE = "sayab:v1:keys-file";
+    static final String DOCUMENT_FILE = "sayab:v1:document-file";
 
     private DataKeys() {
     }
