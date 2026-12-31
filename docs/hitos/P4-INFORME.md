@@ -5,9 +5,11 @@
 
 ## Resultado
 
-`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **160 pruebas, 0 fallos, 0 omitidas** en NixOS.
+`nix develop -c ./gradlew clean check`: `BUILD SUCCESSFUL`, **165 pruebas, 0 fallos, 0 omitidas** en NixOS.
 
-En Windows, la primera ejecución de `windows-test` pasó 159 pruebas y falló una (`RetentionTest.p407TheLatest…`): construía rutas con `:`. Se corrigió la prueba, sin cambios en el código de producción; falta repetir la ejecución (P4-12).
+En Windows, la primera ejecución de `windows-test` pasó 159 pruebas y falló una (`RetentionTest.p407TheLatest…`): construía rutas con `:`. Se corrigió la prueba, sin cambios en el código de producción. Después vinieron las correcciones H1 a H3 de la auditoría, así que falta la ejecución en Windows con ellas (P4-12).
+
+En Windows se omitirá `p407TheChosenFolderIsAppliedWithoutOpeningAnyFile`, que quita permisos de lectura POSIX; `p407TheChosenFolderIsAppliedByNameAndSize` sí corre allí.
 
 ## Criterios
 
@@ -16,7 +18,7 @@ En Windows, la primera ejecución de `windows-test` pasó 159 pruebas y falló u
 | P4-01 | Cumplido (redacción de D-034) | `DataFoldersTest` |
 | P4-02 | Cumplido | `TamperingTest` |
 | P4-03 | Cumplido | `BackupsTest.p403*` |
-| P4-04 | Cumplido, ver límite 1 | `BackupsTest.p404*` |
+| P4-04 | Cumplido | `BackupsTest.p404*`, `RetentionTest.p404*` (fallo al verificar lo publicado) |
 | P4-05 | Cumplido | `security.RestoreAccessTest.p405*` |
 | P4-06 | Cumplido | `RestoreTest.p406*` y las dos pruebas de interrupción |
 | P4-07 | Cumplido | `RetentionTest` |
@@ -65,7 +67,9 @@ Después, los bloques: marca (1 byte; 1 = último) · longitud (4) · texto cifr
 
 - En la carpeta elegida: el más reciente de cada uno de los **últimos 7 días con respaldo**, más el más reciente de cada uno de los **últimos 12 meses naturales**.
 - En `respaldos-locales\`: los 2 más recientes.
-- Solo se borran archivos **propios**: nombre con el patrón, cabecera legible y HMAC de su `sayab.keys` válido con la clave de datos actual. No se descifran los bloques.
+- Solo se borran archivos **propios**, y se reconocen de forma distinta en cada destino (corrección H1 de la auditoría, que sustituye en la carpeta elegida al choque 1 de D-034):
+  - **Carpeta elegida:** nombre con el patrón y coincidencia de **nombre y tamaño** con una fila verificada de la tabla `backups`. No se abre ningún archivo. **Razón:** con «Archivos a petición» de OneDrive, leer un respaldo que solo está en la nube podría descargarlo completo. La fecha para la retención es la de la fila.
+  - **`respaldos-locales\`:** nombre con el patrón, cabecera legible y HMAC de su `sayab.keys` válido con la clave de datos actual. No se descifran los bloques.
 - Solo se aplica en un destino cuando el respaldo nuevo llegó a él y se verificó allí.
 - Cada borrado deja `eliminar_respaldo` en la bitácora; si el archivo no se puede borrar, no queda la fila y se reintenta la siguiente vez.
 
@@ -75,11 +79,12 @@ La regla 1 de F-04 («antes de restaurar se crea automáticamente un respaldo de
 
 ## Restaurar en dos pasos
 
-Con datos existentes se escribe `tmp\restauracion.pendiente`, se mueve `datos\` y después lo preparado. Si se interrumpe, `recoverInterrupted` termina la restauración si lo preparado sigue ahí, y si no, devuelve los datos anteriores. Después vacía `tmp\`.
+Con datos existentes se escribe `tmp\restauracion.pendiente`, se fuerza su escritura al disco (`force(true)`), se mueve `datos\` y después lo preparado. Si se interrumpe, `recoverInterrupted` termina la restauración si lo preparado sigue ahí, y si no, devuelve los datos anteriores. Después vacía `tmp\`.
 
 ## Límites conocidos
 
-1. No hay prueba que provoque un fallo en la verificación del archivo **ya publicado** (se borra y se registra como fallido); sí la de los fallos al publicar.
+1. **En la carpeta elegida, un respaldo que no conste en la base no se borra** nunca: por ejemplo, el que se usó para restaurar (no contiene su propia fila), los posteriores a él y los de otra instalación. El hash registrado no se compara, porque exigiría leer el archivo: otro archivo con el mismo nombre y tamaño se trataría como el respaldo registrado. No se comprobó en Windows que listar, medir y borrar un archivo que está solo en la nube no lo descargue.
+   `Restore.available`, que se usa al restaurar, sí lee la cabecera de cada `.sayabbak` de la carpeta, y con «Archivos a petición» podría descargarlos.
 2. **Documentos en claro en `tmp\`** desde que se prepara una restauración hasta que se confirma o descarta, o hasta el siguiente arranque. Lo resuelve P5. La verificación no los escribe.
 3. Sayab **no sabe si OneDrive subió** el archivo. Tampoco se comprobó cómo sincroniza OneDrive un archivo nombrado con enlace duro.
 4. Si se corta la luz mientras se copia, puede quedar un `.sayabbak.part` en el destino. No tiene el nombre final y la retención no lo borra.
