@@ -17,8 +17,10 @@ import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -34,8 +36,31 @@ abstract class DocumentsTestBase {
     static final String PASSWORD = "frase de prueba uno";
     static final String MARKER = "MARCADOR-CLINICO-FICTICIO";
     static final String ORIGINAL = "estudio-de-paciente-prueba.pdf";
-    static final Clock CLOCK = Clock.fixed(
-            Instant.parse("2026-03-11T16:00:00Z"), ZoneOffset.ofHours(-6));
+    static final class TestClock extends Clock {
+
+        private Instant now = Instant.parse("2026-03-11T16:00:00Z");
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.ofHours(-6);
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
+
+    final TestClock clock = new TestClock();
 
     @TempDir
     Path temporary;
@@ -53,7 +78,7 @@ abstract class DocumentsTestBase {
     @BeforeEach
     void install() throws Exception {
         folders = foldersAt(temporary.resolve("sayab"));
-        access = new Access(folders.data(), CLOCK);
+        access = new Access(folders.data(), clock);
         session = access.prepareFirstStart(
                 new Profile.Doctor("Médica Prueba", "CEDULA-PRUEBA-000"), USER,
                 PASSWORD.toCharArray()).commit();

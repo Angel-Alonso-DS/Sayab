@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.AppLog;
+import app.sayab.backup.Backups;
+import app.sayab.clinic.BackupLog;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -60,6 +62,7 @@ class DocumentsSecretsTest extends DocumentsTestBase {
         String appLog = Files.readString(folders.logs().resolve(AppLog.FILE_NAME));
         assertTrue(appLog.contains("moved to quarantine: 1"), "control");
         assertTrue(appLog.contains("Chosen file not readable"), "control");
+        assertTrue(appLog.contains("Documents missing from the backup: 1"), "control");
         for (String captured : List.of(appLog, records.toString(StandardCharsets.UTF_8),
                 console.toString(StandardCharsets.UTF_8), String.join("\n", seen))) {
             for (String secret : secrets) {
@@ -89,6 +92,7 @@ class DocumentsSecretsTest extends DocumentsTestBase {
         fails(() -> documents.read(id));
         Files.delete(stored(id));
         fails(() -> documents.read(id));
+        new Backups(session, folders, clock).create(BackupLog.Kind.MANUAL);
         Files.copy(source, stored(id).resolveSibling(ORIGINAL));
         documents.quarantineOrphans();
     }

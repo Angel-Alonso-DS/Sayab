@@ -92,8 +92,10 @@ final class Archive {
      * Reads a whole backup, authenticating every block, and checks it against its manifest and
      * that its database opens. The files are written into {@code into}: all of them to restore,
      * or only the database to verify.
+     *
+     * @return how many documents of that database have no file in the backup
      */
-    static void extract(Path backup, OpenedKeys keys, Path into, boolean everything)
+    static int extract(Path backup, OpenedKeys keys, Path into, boolean everything)
             throws IOException {
         Map<String, String> found = new HashMap<>();
         String manifest = null;
@@ -139,11 +141,12 @@ final class Archive {
             throw BackupException.damaged();
         }
         check(manifest, found);
-        checkDatabase(into.resolve(Database.FILE_NAME), keys, found.keySet());
+        int missing = checkDatabase(into.resolve(Database.FILE_NAME), keys, found.keySet());
         if (everything) {
             Files.createDirectories(into.resolve(DataFolders.DOCUMENTS));
             Files.copy(into.resolve(KEYS), into.resolve(KEYS_COPY));
         }
+        return missing;
     }
 
     /** Only the three kinds of files, and never outside the folder. */
@@ -176,8 +179,11 @@ final class Archive {
         }
     }
 
-    /** The database opens, is whole and every document it lists is among the files. */
-    private static void checkDatabase(Path file, OpenedKeys keys, Set<String> found)
+    /**
+     * The database opens and is whole. Returns how many of the documents it lists are not among
+     * the files.
+     */
+    private static int checkDatabase(Path file, OpenedKeys keys, Set<String> found)
             throws IOException {
         byte[] key = keys.databaseKey();
         try (Database database = Database.open(file, key);
@@ -190,11 +196,13 @@ final class Archive {
             // Withdrawn documents too: their files are kept.
             try (ResultSet result =
                     statement.executeQuery("SELECT ruta_archivo FROM documentos")) {
+                int missing = 0;
                 while (result.next()) {
                     if (!found.contains(DataFolders.DOCUMENTS + '/' + result.getString(1))) {
-                        throw new BackupException("Al respaldo le falta un documento.");
+                        missing++;
                     }
                 }
+                return missing;
             }
         } catch (SQLException e) {
             throw new BackupException("La base del respaldo no se puede abrir.");

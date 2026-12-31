@@ -2,20 +2,23 @@ package app.sayab.documents;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.backup.BackupException;
 import app.sayab.backup.Backups;
 import app.sayab.backup.Restore;
 import app.sayab.clinic.BackupLog;
 import app.sayab.security.Access;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** P5-07 and P5-08, and that a backup holds the file of every document (D-035). */
+/** P5-07 and P5-08, and what happens when the file of a document is missing (D-036). */
 class DocumentsBackupTest extends DocumentsTestBase {
 
     private Path chosenFolder;
@@ -24,7 +27,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
     @BeforeEach
     void chooseFolder() throws Exception {
         chosenFolder = temporary.resolve("Sayab Respaldos");
-        backups = new Backups(session, folders, CLOCK);
+        backups = new Backups(session, folders, clock);
         backups.chooseFolder(chosenFolder);
     }
 
@@ -44,7 +47,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
         session.close();
 
         var target = foldersAt(temporary.resolve("otra"));
-        try (Restore.Prepared prepared = new Restore(target, CLOCK)
+        try (Restore.Prepared prepared = new Restore(target, clock)
                 .withPassword(backup, PASSWORD.toCharArray())) {
             // What waits for confirmation in tmp is as encrypted as the data.
             assertEquals(3, files(target.tmp()).stream()
@@ -54,7 +57,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
             assertNothingInClear(target.root());
             prepared.commit();
         }
-        session = new Access(target.data(), CLOCK).login(USER, PASSWORD.toCharArray());
+        session = new Access(target.data(), clock).login(USER, PASSWORD.toCharArray());
         documents = Documents.open(session, target);
 
         assertArrayEquals(content, documents.read(id).bytes());
@@ -63,24 +66,88 @@ class DocumentsBackupTest extends DocumentsTestBase {
         assertNothingInClear(target.root());
     }
 
+    private static List<String> names(Path folder) throws IOException {
+        return files(folder).stream().map(file -> file.getFileName().toString()).toList();
+    }
+
+    private List<String> deletions() throws Exception {
+        return sql("SELECT count(*) FROM registro_actividad"
+                + " WHERE accion = 'eliminar_respaldo'");
+    }
+
+    private List<String> lastRows() throws Exception {
+        return sql("SELECT destino, verificacion, estado FROM"
+                + " (SELECT * FROM backups ORDER BY id DESC LIMIT 2) ORDER BY id");
+    }
+
+    private void nextDay() {
+        clock.advance(Duration.ofDays(1));
+    }
+
     @Test
-    void aBackupThatLacksTheFileOfADocumentIsNotMade() throws Exception {
-        long id = documents.attach(chosen(ORIGINAL, pdf(100)), patient);
-        long withdrawn = documents.attach(chosen(ORIGINAL, pdf(100)), patient);
-        documents.withdraw(withdrawn, "Adjuntado por error");
-        for (long missing : new long[] {id, withdrawn}) {
-            Path file = stored(missing);
-            byte[] bytes = Files.readAllBytes(file);
-            Files.delete(file);
-
-            BackupException error = assertThrows(BackupException.class, this::backUp);
-
-            assertEquals("Al respaldo le falta un documento.", error.getMessage());
-            assertEquals(List.of(), files(chosenFolder));
-            assertEquals(List.of(), files(folders.localBackups()));
-            Files.write(file, bytes);
+    void d036WhileAFileIsMissingBackupsAreIncompleteAndNothingIsRemoved() throws Exception {
+        long first = documents.attach(chosen(ORIGINAL, pdf(100)), patient);
+        long second = documents.attach(chosen(ORIGINAL, pdf(100)), patient);
+        documents.withdraw(second, "Adjuntado por error");
+        for (int i = 0; i < 9; i++) {
+            backUp();
+            nextDay();
         }
+        assertEquals(7, files(chosenFolder).size());
+        assertEquals(2, files(folders.localBackups()).size());
+        assertEquals(0, backups.missingDocuments());
+
+        // One of them withdrawn: its file counts too.
+        Path one = stored(first);
+        Path other = stored(second);
+        byte[] oneBytes = Files.readAllBytes(one);
+        byte[] otherBytes = Files.readAllBytes(other);
+        Files.delete(one);
+        Files.delete(other);
+        assertEquals(2, backups.missingDocuments());
+        List<String> folder = names(chosenFolder);
+        List<String> local = names(folders.localBackups());
+        List<String> deletions = deletions();
+
+        // Days without any backup, so that the incomplete ones are what ends the delay.
+        clock.advance(Duration.ofDays(5));
+        assertTrue(backups.overdue());
+        assertTrue(backups.dueOnLock());
+        Path incomplete = backUp();
+        assertFalse(backups.overdue());
+        assertFalse(backups.dueOnLock());
+        assertEquals(List.of("carpeta|incompleta|completado|", "local|incompleta|completado|"),
+                lastRows());
+        nextDay();
         backUp();
+
+        assertEquals(folder.size() + 2, files(chosenFolder).size());
+        assertTrue(names(chosenFolder).containsAll(folder));
+        assertEquals(local.size() + 2, files(folders.localBackups()).size());
+        assertTrue(names(folders.localBackups()).containsAll(local));
+        assertEquals(deletions, deletions());
+
+        // It can be restored, and tells the same there.
+        var target = foldersAt(temporary.resolve("otra"));
+        try (Restore.Prepared prepared = new Restore(target, clock)
+                .withPassword(incomplete, PASSWORD.toCharArray())) {
+            prepared.commit();
+        }
+        try (var restored = new Access(target.data(), clock)
+                .login(USER, PASSWORD.toCharArray())) {
+            assertEquals(2, new Backups(restored, target, clock).missingDocuments());
+        }
+
+        Files.write(one, oneBytes);
+        Files.write(other, otherBytes);
+        nextDay();
+        backUp();
+
+        assertEquals(0, backups.missingDocuments());
+        assertEquals(List.of("carpeta|correcta|completado|", "local|correcta|completado|"),
+                lastRows());
+        assertEquals(7, files(chosenFolder).size());
+        assertEquals(2, files(folders.localBackups()).size());
     }
 
     @Test
@@ -92,7 +159,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
         session.close();
 
         var target = foldersAt(temporary.resolve("otra"));
-        try (Restore.Prepared prepared = new Restore(target, CLOCK)
+        try (Restore.Prepared prepared = new Restore(target, clock)
                 .withPassword(backup, PASSWORD.toCharArray())) {
             prepared.commit();
         }

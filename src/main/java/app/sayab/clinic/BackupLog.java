@@ -33,6 +33,9 @@ public final class BackupLog {
     public record Recorded(String fileName, long size, Instant date) {
     }
 
+    // An incomplete backup was verified too: it holds all that there was to copy.
+    private static final String VERIFIED = "('correcta', 'incompleta')";
+
     private final Store store;
 
     BackupLog(Store store) {
@@ -62,7 +65,7 @@ public final class BackupLog {
      */
     public List<Recorded> inFolder() {
         return store.read(() -> store.list("SELECT ruta_archivo, tamano_bytes, fecha"
-                + " FROM backups WHERE destino = ? AND verificacion = 'correcta'",
+                + " FROM backups WHERE destino = ? AND verificacion IN " + VERIFIED,
                 r -> {
                     String path = r.getString(1);
                     int separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
@@ -71,13 +74,17 @@ public final class BackupLog {
                 }, Destination.FOLDER.code));
     }
 
-    /** A verified backup at its destination. */
+    /**
+     * A verified backup at its destination. It is not {@code complete} if the file of some
+     * document was missing (D-036).
+     */
     public void succeeded(Kind kind, Destination destination, String path, long size,
-            String hash) {
+            String hash, boolean complete) {
         store.transaction(() -> store.update("INSERT INTO backups (tipo, destino, ruta_archivo,"
                 + " verificacion, estado, tamano_bytes, hash_integridad, version_esquema, fecha)"
-                + " VALUES (?, ?, ?, 'correcta', 'completado', ?, ?, ?, ?)",
-                kind.code, destination.code, path, size, hash, Database.SCHEMA_VERSION,
+                + " VALUES (?, ?, ?, ?, 'completado', ?, ?, ?, ?)",
+                kind.code, destination.code, path, complete ? "correcta" : "incompleta", size,
+                hash, Database.SCHEMA_VERSION,
                 store.now()));
     }
 
@@ -118,7 +125,8 @@ public final class BackupLog {
     public Optional<Instant> lastVerified(Destination destination) {
         String code = destination == null ? null : destination.code;
         return date("SELECT coalesce(max(fecha), '') FROM backups"
-                + " WHERE verificacion = 'correcta' AND (? IS NULL OR destino = ?)", code, code);
+                + " WHERE verificacion IN " + VERIFIED + " AND (? IS NULL OR destino = ?)",
+                code, code);
     }
 
     /** When the doctor first got in, to count from if there is no backup yet. */

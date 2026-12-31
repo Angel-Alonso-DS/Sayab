@@ -124,7 +124,7 @@ public final class Backups {
         Path built = work.resolve("respaldo.sayabbak");
         Archive.write(built, BackupFormat.Header.of(now, Database.SCHEMA_VERSION,
                 keys.keyFile()), keys, copy, folders.data());
-        verify(built, keys, work);
+        int missing = verify(built, keys, work);
         Archive.Digest digest;
         try (InputStream in = Files.newInputStream(built)) {
             digest = Archive.copy(in, OutputStream.nullOutputStream());
@@ -134,15 +134,21 @@ public final class Backups {
         Files.createDirectories(folders.localBackups());
         String name = freeName(now, chosen);
         Optional<Path> folderFile = chosen.flatMap(folder -> deliver(
-                kind, BackupLog.Destination.FOLDER, built, folder, name, digest, keys, work));
+                kind, BackupLog.Destination.FOLDER, built, folder, name, digest, missing == 0,
+                keys, work));
         Optional<Path> localFile = deliver(kind, BackupLog.Destination.LOCAL, built,
-                folders.localBackups(), name, digest, keys, work);
+                folders.localBackups(), name, digest, missing == 0, keys, work);
         if (folderFile.isEmpty() && localFile.isEmpty()) {
             throw new BackupException("No se pudo crear el respaldo.");
         }
         log().created();
-        folderFile.ifPresent(this::retain);
-        localFile.ifPresent(file -> rotateLocal(file, keys));
+        if (missing == 0) {
+            folderFile.ifPresent(this::retain);
+            localFile.ifPresent(file -> rotateLocal(file, keys));
+        } else {
+            // An older backup may hold the only copy of a lost file: nothing is removed.
+            LOG.warning("Documents missing from the backup: " + missing);
+        }
         LOG.info("Backup created");
         return new Result(folderFile, localFile, chosen.isPresent() && folderFile.isEmpty(),
                 digest.size());
@@ -150,8 +156,8 @@ public final class Backups {
 
     /** Publishes and verifies what was published. A failure is recorded and leaves no file. */
     private Optional<Path> deliver(BackupLog.Kind kind, BackupLog.Destination destination,
-            Path built, Path folder, String name, Archive.Digest digest, OpenedKeys keys,
-            Path work) {
+            Path built, Path folder, String name, Archive.Digest digest, boolean complete,
+            OpenedKeys keys, Path work) {
         String path = folder.resolve(name).toString();
         try {
             Path published = Publisher.publish(built, folder, name);
@@ -163,7 +169,7 @@ public final class Backups {
                 Files.deleteIfExists(published);
                 throw e;
             }
-            log().succeeded(kind, destination, path, digest.size(), digest.hash());
+            log().succeeded(kind, destination, path, digest.size(), digest.hash(), complete);
             return Optional.of(published);
         } catch (IOException e) {
             AppLog.failure(LOG, "Backup not delivered", e);
@@ -172,10 +178,11 @@ public final class Backups {
         }
     }
 
-    private static void verify(Path backup, OpenedKeys keys, Path work) throws IOException {
+    /** Returns how many documents the backup lacks. */
+    private static int verify(Path backup, OpenedKeys keys, Path work) throws IOException {
         Path into = Files.createTempDirectory(work, "verificacion-");
         try {
-            Archive.extract(backup, keys, into, false);
+            return Archive.extract(backup, keys, into, false);
         } finally {
             Archive.deleteRecursively(into);
         }
@@ -235,6 +242,17 @@ public final class Backups {
                 AppLog.failure(LOG, "Old backup not removed", e);
             }
         }
+    }
+
+    /**
+     * The documents whose file is missing now. While there is any, backups are marked as
+     * incomplete and no former one is removed.
+     */
+    public int missingDocuments() {
+        Path documents = folders.data().resolve(DataFolders.DOCUMENTS);
+        return (int) session.clinic().documentLog().fileNames().stream()
+                .filter(name -> !Files.isRegularFile(documents.resolve(name)))
+                .count();
     }
 
     /** Closing the application always calls for a backup (§5). */
