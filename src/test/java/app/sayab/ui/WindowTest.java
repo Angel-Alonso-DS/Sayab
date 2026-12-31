@@ -187,7 +187,8 @@ class WindowTest {
         assertEquals(List.of(), ui.uncaught);
         StringBuilder written = new StringBuilder(String.join("\n", logged));
         try (Stream<Path> logs = Files.list(ui.folders.logs())) {
-            for (Path log : logs.toList()) {
+            // Not the .lck of the open handler: it holds nothing and Windows does not let it be read.
+            for (Path log : logs.filter(path -> !path.toString().endsWith(".lck")).toList()) {
                 written.append(new String(Files.readAllBytes(log), StandardCharsets.UTF_8));
             }
         }
