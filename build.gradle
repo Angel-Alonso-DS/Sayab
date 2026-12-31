@@ -24,7 +24,7 @@ def sqliteTmp = layout.buildDirectory.dir('native/sqlite')
 // The schema has a single source of truth in db/.
 tasks.named('processResources', ProcessResources) {
     from('db') {
-        include 'esquema_v3.sql', 'migracion_v4.sql'
+        include 'esquema_v3.sql', 'migracion_v4.sql', 'migracion_v5.sql'
     }
 }
 
@@ -34,5 +34,9 @@ tasks.named('test', Test) {
         events 'passed', 'skipped', 'failed'
     }
     jvmArgs '--enable-native-access=ALL-UNNAMED', "-Dorg.sqlite.tmpdir=${sqliteTmp.get().asFile}"
-    doFirst { sqliteTmp.get().asFile.mkdirs() }
+    doFirst {
+        sqliteTmp.get().asFile.mkdirs()
+        // For the test that runs a backup in a Java process with a small heap.
+        systemProperty 'sayab.test.classpath', classpath.asPath
+    }
 }

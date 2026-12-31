@@ -7,6 +7,8 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,9 +22,11 @@ public final class Database implements AutoCloseable {
 
     public static final String FILE_NAME = "sayab.db";
     public static final String SCHEMA_RESOURCE = "/esquema_v3.sql";
-    public static final String MIGRATION_RESOURCE = "/migracion_v4.sql";
+    /** The scripts that take version 3 to the current one, in order. */
+    public static final List<String> MIGRATION_RESOURCES =
+            List.of("/migracion_v4.sql", "/migracion_v5.sql");
     /** The {@code PRAGMA user_version} of an up to date database. */
-    public static final int SCHEMA_VERSION = 4;
+    public static final int SCHEMA_VERSION = 5;
     /** Length in bytes of the raw database key. */
     public static final int KEY_LENGTH = 32;
 
@@ -47,9 +51,17 @@ public final class Database implements AutoCloseable {
         }
     }
 
-    private final Connection connection;
+    /** Work on the database file while no connection is open. */
+    @FunctionalInterface
+    public interface FileWork {
+        void run(Path file) throws IOException;
+    }
 
-    private Database(Connection connection) {
+    private final Path file;
+    private Connection connection;
+
+    private Database(Path file, Connection connection) {
+        this.file = file;
         this.connection = connection;
     }
 
@@ -59,25 +71,26 @@ public final class Database implements AutoCloseable {
         if (Files.exists(file)) {
             throw new FileAlreadyExistsException(file.toString());
         }
-        String schema = readScript(SCHEMA_RESOURCE);
-        String migration = readScript(MIGRATION_RESOURCE);
+        List<String> scripts = new ArrayList<>();
+        scripts.add(readScript(SCHEMA_RESOURCE));
+        scripts.addAll(migrations(3));
         Connection connection = connect(file, key);
         try {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA journal_mode = WAL");
             }
-            apply(connection, schema, migration);
+            apply(connection, scripts);
         } catch (SQLException e) {
             connection.close();
             Files.deleteIfExists(file);
             throw e;
         }
         LOG.info("Database created");
-        return new Database(connection);
+        return new Database(file, connection);
     }
 
     /**
-     * Opens an existing database, migrating it first if it has schema version 3. Fails if the
+     * Opens an existing database, migrating it first if it has an older version. Fails if the
      * key is wrong, the version is another one or the migrated database does not pass the checks;
      * in that last case it stays as it was.
      */
@@ -89,22 +102,48 @@ public final class Database implements AutoCloseable {
         Connection connection = connect(file, key);
         try {
             int version = version(connection);
-            if (version == 3) {
-                apply(connection, readScript(MIGRATION_RESOURCE));
-                LOG.info("Database migrated");
-            } else if (version != SCHEMA_VERSION) {
+            if (version < 3 || version > SCHEMA_VERSION) {
                 throw new SchemaVersionException(version);
+            }
+            if (version < SCHEMA_VERSION) {
+                apply(connection, migrations(version));
+                LOG.info("Database migrated");
             }
         } catch (SQLException e) {
             connection.close();
             throw e;
         }
         LOG.info("Database opened");
-        return new Database(connection);
+        return new Database(file, connection);
     }
 
     public Connection connection() {
         return connection;
+    }
+
+    /**
+     * Folds the write-ahead log into the file, closes the connection, runs the work and opens
+     * again, also if the work fails. Fails if another connection has the database open. The
+     * former connection object is no longer valid.
+     */
+    public void whileClosed(byte[] key, FileWork work) throws SQLException, IOException {
+        requireKey(key);
+        try (Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)")) {
+            if (!result.next() || result.getInt(1) != 0) {
+                throw new SQLException("The database is busy");
+            }
+        }
+        connection.close();
+        try {
+            // SQLite removes the log when the last connection closes.
+            if (Files.exists(file.resolveSibling(file.getFileName() + "-wal"))) {
+                throw new SQLException("The database is open elsewhere");
+            }
+            work.run(file);
+        } finally {
+            connection = connect(file, key);
+        }
     }
 
     @Override
@@ -120,8 +159,17 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    private static List<String> migrations(int version) throws IOException {
+        List<String> scripts = new ArrayList<>();
+        for (String resource : MIGRATION_RESOURCES.subList(version - 3, SCHEMA_VERSION - 3)) {
+            scripts.add(readScript(resource));
+        }
+        return scripts;
+    }
+
     /** Runs the scripts and checks the result, all in one transaction. */
-    private static void apply(Connection connection, String... scripts) throws SQLException {
+    private static void apply(Connection connection, List<String> scripts)
+            throws SQLException {
         connection.setAutoCommit(false);
         boolean committed = false;
         try (Statement statement = connection.createStatement()) {

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.mc.SQLiteMCChacha20Config;
 
-/** P3-11: from schema v3 to v4. */
+/** P3-11 and P4-10: from the former schema versions to the current one. */
 class MigrationTest {
 
     private static final String SCHEMA = "SELECT type, name, sql FROM sqlite_schema"
@@ -80,7 +80,7 @@ class MigrationTest {
 
         try (Database database = migrate()) {
             Connection connection = database.connection();
-            assertEquals(List.of("4|"), TestData.rows(connection, "PRAGMA user_version"));
+            assertEquals(List.of("5|"), TestData.rows(connection, "PRAGMA user_version"));
             assertEquals(rows, contents(connection));
             assertEquals(schema, TestData.rows(connection, SCHEMA));
             assertEquals(List.of("null|"),
@@ -123,10 +123,32 @@ class MigrationTest {
                         refused);
             }
             for (String action : List.of("cambiar_contrasena", "recuperar_acceso",
-                    "regenerar_codigo", "editar_perfil")) {
+                    "regenerar_codigo", "editar_perfil", "eliminar_respaldo")) {
                 statement.executeUpdate(
                         "INSERT INTO registro_actividad (accion) VALUES ('" + action + "')");
             }
+        }
+    }
+
+    /** A database that P3 left at version 4, with rows of the actions it added. */
+    @Test
+    void p410FromVersion4KeepingItsRows() throws Exception {
+        List<String> rows;
+        try (Connection connection = raw(file);
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate(Files.readString(Path.of("db/migracion_v4.sql")));
+            statement.executeUpdate("UPDATE usuario SET usuario = 'usuaria'");
+            statement.executeUpdate("INSERT INTO registro_actividad (id, accion, fecha) VALUES"
+                    + " (20, 'editar_perfil', '2026-03-03 10:00:00')");
+            rows = contents(connection);
+        }
+
+        try (Database database = migrate()) {
+            assertEquals(List.of("5|"),
+                    TestData.rows(database.connection(), "PRAGMA user_version"));
+            assertEquals(rows, contents(database.connection()));
+            assertEquals(List.of("usuaria|"),
+                    TestData.rows(database.connection(), "SELECT usuario FROM usuario"));
         }
     }
 
