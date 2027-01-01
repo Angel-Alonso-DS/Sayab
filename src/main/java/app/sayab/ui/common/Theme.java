@@ -16,10 +16,8 @@ public final class Theme {
     }
 
     public static void style(Scene scene) {
+        Fonts.load();
         scene.getStylesheets().add(stylesheet("/sayab.css"));
-        if (!Fonts.load() && System.getProperty("os.name").startsWith("Linux")) {
-            scene.getStylesheets().add(stylesheet("/sayab-linux.css"));
-        }
     }
 
     private static String stylesheet(String resource) {

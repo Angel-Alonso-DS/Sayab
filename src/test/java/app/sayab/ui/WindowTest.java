@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import app.sayab.AppLog;
+import app.sayab.TestData;
 import app.sayab.ThreadGuard;
 import app.sayab.ui.SessionController.State;
 import app.sayab.ui.common.WindowFit;
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -210,6 +212,38 @@ class WindowTest {
         assertTrue(text.contains("Elegido: "), text);
         ui.escape();
         assertEquals(0, ui.count("tarjeta"));
+    }
+
+    // No text falls back to a font of the system, and what is bold is drawn so.
+    @Test
+    void p6b01TheScreensUseTheFontsOfTheDesign() {
+        install();
+        ui.fillWithMadeUpData();
+        for (String page : new String[] {"Inicio", "Pacientes", "Agenda"}) {
+            ui.click(page);
+            var fonts = ui.fonts();
+            assertTrue(fonts.values().stream()
+                    .allMatch(font -> font.startsWith("Baloo 2") || font.startsWith("Nunito")),
+                    fonts.toString());
+            assertEquals("Nunito ExtraBold", fonts.get("Sayab"));
+            assertEquals("Nunito Bold", fonts.get(TestData.DOCTOR_NAME), fonts.toString());
+            assertEquals("Baloo 2 Bold", fonts.get("Cerrar sesión"), fonts.toString());
+        }
+    }
+
+    @Test
+    void p6b01TheTextOfControlsIsCentredAndRowsKeepTheirHeight() {
+        install();
+        ui.fillWithMadeUpData();
+        for (String page : new String[] {"Inicio", "Pacientes", "Agenda"}) {
+            ui.click(page);
+            assertEquals(List.of(), ui.unbalanced(), page);
+            if (!page.equals("Agenda")) {
+                assertEquals(Set.of(40.0), ui.rowHeights(), page);
+            }
+        }
+        ui.click("+ Agendar cita");
+        assertEquals(List.of(), ui.unbalanced(), "Agendar cita");
     }
 
     @Test

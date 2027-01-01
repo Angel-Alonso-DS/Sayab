@@ -4,6 +4,7 @@ import app.sayab.backup.DataFolders;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.InstanceLock;
 import app.sayab.ui.Shell;
+import app.sayab.ui.common.Fonts;
 import app.sayab.ui.Worker;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Theme;
@@ -47,6 +48,7 @@ public final class SayabApp extends Application {
             Optional<InstanceLock> acquired = InstanceLock.acquire(folders.root());
             if (acquired.isPresent()) {
                 AppLog.install(folders.logs());
+                Fonts.logMissing();
             }
             return acquired;
         }, acquired -> {

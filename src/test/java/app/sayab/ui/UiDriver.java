@@ -9,22 +9,34 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.RadioButton;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
-import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
@@ -267,6 +279,45 @@ final class UiDriver implements AutoCloseable {
                     return texts;
                 })
                 .toList());
+    }
+
+    /** The name of the font of each text in sight, by what it says. */
+    Map<String, String> fonts() {
+        return fx(() -> {
+            Map<String, String> fonts = new LinkedHashMap<>();
+            for (Node node : nodes()) {
+                if (node instanceof Text shown && !shown.getText().isBlank()) {
+                    fonts.put(shown.getText(), shown.getFont().getName());
+                }
+            }
+            return fonts;
+        });
+    }
+
+    /**
+     * The buttons, fields and combos in sight whose top padding is not 2 px over the bottom one. A
+     * link has none: it lines up with the text around it.
+     */
+    List<String> unbalanced() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof ButtonBase && !(node instanceof RadioButton)
+                        && !(node instanceof CheckBox)
+                        || node instanceof TextField
+                        || node instanceof ListCell<?> && node.getParent() instanceof ComboBox<?>)
+                .filter(node -> !node.getStyleClass().contains("enlace"))
+                .map(Region.class::cast)
+                .filter(region -> region.getPadding().getTop()
+                        - region.getPadding().getBottom() != 2)
+                .map(region -> region.getStyleClass() + " " + region.getPadding())
+                .toList());
+    }
+
+    /** The heights of the rows of the tables in sight. */
+    Set<Double> rowHeights() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof TableRow<?>)
+                .map(node -> ((TableRow<?>) node).getHeight())
+                .collect(Collectors.toSet()));
     }
 
     long count(String styleClass) {

@@ -14,7 +14,6 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableSet;
 import javafx.collections.SetChangeListener;
 import javafx.geometry.Pos;
-import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -24,9 +23,8 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Circle;
-import javafx.scene.shape.SVGPath;
 import javafx.scene.text.Text;
 import javafx.util.StringConverter;
 
@@ -107,6 +105,12 @@ public final class Widgets {
         return scroll;
     }
 
+    /** A page that may not fit, with room so that the scroll bar does not lie over it. */
+    public static ScrollPane page(Region content) {
+        content.getStyleClass().add("pagina-con-barra");
+        return scroll(content);
+    }
+
     /** A card in the middle of the window, for the screens without a menu. */
     public static Node centered(double width, Node... children) {
         VBox card = card(label("Sayab", "marca"));
@@ -135,12 +139,7 @@ public final class Widgets {
 
     /** A crossed circle. */
     public static Node missedIcon() {
-        SVGPath slash = new SVGPath();
-        slash.setContent("M2 10 L10 2");
-        slash.getStyleClass().add("icono-ausente");
-        Circle circle = new Circle(6, 6, 6);
-        circle.getStyleClass().add("icono-ausente");
-        return new Group(circle, slash);
+        return Icons.of(Icons.MISSED, 14, "icono-ausente");
     }
 
     public static <T> ComboBox<T> choice(List<T> values, ObjectProperty<T> value,
