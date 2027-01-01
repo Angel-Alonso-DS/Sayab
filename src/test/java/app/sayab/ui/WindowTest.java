@@ -353,6 +353,35 @@ class WindowTest {
         }
     }
 
+    // 1920x1009 is the client area of a maximized window on 1920x1080 at 100 %.
+    @Test
+    void theFourCardsShareTheHeightOfTheDay() {
+        int run = 0;
+        for (int[] size : new int[][] {{1920, 1009}, {1280, 832}, {1366, 689}, {1280, 641}}) {
+            String where = size[0] + "x" + size[1];
+            ui.close();
+            ui = new UiDriver(temporary.resolve("tarjetas" + run++),
+                    UiDriver.window(size[0], size[1]), true);
+            install();
+            ui.fillWithMadeUpData();
+            ui.fillTheDay();
+            ui.click("Pacientes");
+            ui.click("Inicio");
+            assertEquals(size[0], ui.shell.scene().getWidth(), where);
+            assertEquals(size[1], ui.shell.scene().getHeight(), where);
+            var cards = ui.allBoundsOf("indicadora");
+            var day = ui.allBoundsOf("table-view").get(0);
+            assertEquals(4, cards.size(), where);
+            for (var card : cards) {
+                assertEquals(cards.get(0).getHeight(), card.getHeight(), 1, where + cards);
+                assertTrue(card.getHeight() <= 162, where + cards);
+            }
+            // No hole under them: they end where the table of the day does.
+            assertEquals(day.getMaxY(), cards.get(3).getMaxY(), 8, where + cards + day);
+            assertTrue(ui.overflow() <= 0, where + " overflows by " + ui.overflow());
+        }
+    }
+
     @Test
     void aLongNameInTheNextAppointmentDoesNotMakeHomeTaller() {
         ui.close();

@@ -79,6 +79,14 @@ final class UiDriver implements AutoCloseable {
         }
     }
 
+    /**
+     * A window of exactly that size, which {@link WindowFit#of} does not give on a screen where
+     * the design fits: there it restores to 1280 x 832.
+     */
+    static WindowFit window(double width, double height) {
+        return new WindowFit(true, 0, 0, width, height, WindowFit.MIN_WIDTH, WindowFit.MIN_HEIGHT);
+    }
+
     UiDriver(Path temporary, double width, double height) {
         this(temporary, WindowFit.of(0, 0, width, height), false);
     }
@@ -472,6 +480,15 @@ final class UiDriver implements AutoCloseable {
                 .filter(node -> node instanceof Text shown && !shown.getText().isEmpty())
                 .map(node -> ((Text) node).getFont().getSize())
                 .collect(Collectors.toSet()));
+    }
+
+    /** Where each of the nodes in sight with that style class is in the window. */
+    List<Bounds> allBoundsOf(String styleClass) {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains(styleClass))
+                .map(node -> node.localToScene(node.getLayoutBounds()))
+                .toList());
     }
 
     /**

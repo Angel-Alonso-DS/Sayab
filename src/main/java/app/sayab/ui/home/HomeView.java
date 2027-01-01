@@ -27,6 +27,8 @@ public final class HomeView {
             Runnable register, Overlay overlay) {
     }
 
+    private static final double TALLEST_CARD = 160;
+
     private HomeView() {
     }
 
@@ -109,6 +111,9 @@ public final class HomeView {
         // One line each, and a long name ends in "...": a second line would not fit. The table
         // beside it has the name in full.
         card.setMinHeight(Region.USE_PREF_SIZE);
+        // The four share the height of the day beside them, up to a size that is still a card.
+        card.setMaxHeight(TALLEST_CARD);
+        VBox.setVgrow(card, Priority.ALWAYS);
         if (action == null) {
             card.setFocusTraversable(false);
             card.setMouseTransparent(true);

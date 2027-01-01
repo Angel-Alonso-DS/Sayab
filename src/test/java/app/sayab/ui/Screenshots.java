@@ -53,6 +53,11 @@ public final class Screenshots {
                 new Screenshots(output, ui, screen[0] + "x" + screen[1]).commonScreens();
             }
         }
+        // Maximized on 1920 x 1080 at 100 %.
+        try (UiDriver ui = new UiDriver(workspace(),
+                UiDriver.window(1920, 1009), true)) {
+            new Screenshots(output, ui, "1920x1009").home();
+        }
         try (UiDriver ui = new UiDriver(workspace(),
                 WindowFit.of(0, 0, 1280, 672), true)) {
             new Screenshots(output, ui, "1280x672").shot("00-prototipo");
@@ -79,6 +84,16 @@ public final class Screenshots {
         BufferedImage image = UiDriver.fx(() -> SwingFXUtils.fromFXImage(
                 ui.shell.scene().snapshot(null), null));
         ImageIO.write(image, "png", output.resolve(name + "-" + size + ".png").toFile());
+    }
+
+    private void home() throws IOException {
+        ui.confirmCode(ui.firstStartUpToCode("usuaria", "frase de prueba uno"));
+        ui.click("Usar esta carpeta");
+        ui.fillWithMadeUpData();
+        ui.fillTheDay();
+        ui.click("Pacientes");
+        ui.click("Inicio");
+        shot("05-inicio");
     }
 
     private void commonScreens() throws IOException {
