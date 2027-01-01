@@ -70,8 +70,7 @@ public final class HomeView {
                 Widgets.button("+ Nuevo paciente", actions.register(), "primario")), recent);
         VBox page = Widgets.column(notices, Widgets.bound(model.error, "error"),
                 new HBox(20, visits, indicators), latest);
-        page.getStyleClass().add("pagina-con-barra");
-        return Widgets.scroll(page);
+        return Widgets.page(page);
     }
 
     private static HBox heading(String title, Button action) {
