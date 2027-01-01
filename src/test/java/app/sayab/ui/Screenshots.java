@@ -46,6 +46,13 @@ public final class Screenshots {
                 new Screenshots(output, ui, window[0] + "x" + window[1]).walk();
             }
         }
+        // Common screens at 100 % and 150 %, as the prototype build shows them.
+        for (int[] screen : new int[][] {{1366, 768}, {1280, 720}}) {
+            try (UiDriver ui = new UiDriver(workspace(),
+                    new WindowFit(true, screen[0], screen[1]), true)) {
+                new Screenshots(output, ui, screen[0] + "x" + screen[1]).commonScreens();
+            }
+        }
         try (UiDriver ui = new UiDriver(workspace(),
                 new WindowFit(true, 1280, 672), true)) {
             new Screenshots(output, ui, "1280x672").shot("00-prototipo");
@@ -72,6 +79,23 @@ public final class Screenshots {
         BufferedImage image = UiDriver.fx(() -> SwingFXUtils.fromFXImage(
                 ui.shell.scene().snapshot(null), null));
         ImageIO.write(image, "png", output.resolve(name + "-" + size + ".png").toFile());
+    }
+
+    private void commonScreens() throws IOException {
+        ui.confirmCode(ui.firstStartUpToCode("usuaria", "frase de prueba uno"));
+        ui.click("Usar esta carpeta");
+        ui.fillWithMadeUpData();
+        ui.click("Pacientes");
+        shot("06-pacientes");
+        ui.click("Inicio");
+        shot("05-inicio");
+        ui.click("Agenda");
+        ui.type(0, "Prueba");
+        shot("09c-agenda-busqueda");
+        ui.escape();
+        ui.click("+ Agendar cita");
+        ui.type(2, "Prueba");
+        shot("11-agendar");
     }
 
     private void walk() throws IOException {

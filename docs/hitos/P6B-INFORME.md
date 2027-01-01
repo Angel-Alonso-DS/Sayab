@@ -1,8 +1,16 @@
 # P6b — Informe
 
-Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-PLAN.md` (aprobado por adelantado, D-041). **Estado: implementado y con pruebas en verde en Linux, Sin ejecutar en Windows.** Sin push, dependencias nuevas, cambios de esquema ni red. Incluye el seguimiento D-042 y las correcciones de la auditoría (§2).
+Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-PLAN.md` (aprobado por adelantado, D-041). **Estado: implementado y con pruebas en verde en Linux, Sin ejecutar en Windows.** Sin push, dependencias nuevas, cambios de esquema ni red. Incluye el seguimiento D-042, las correcciones de la auditoría (§2) y las de la prueba manual en Windows al 150 % (§7; encargo en [`P6b_ANEXO_PRUEBA_MANUAL.md`](P6b_ANEXO_PRUEBA_MANUAL.md)).
 
 ## 1. Pendiente
+
+### Pendiente de decisión
+
+1. **La ventana puede salirse de la pantalla.** Se abre con el contenido tan alto como el área útil (máximo 832), y la barra de título se suma aparte: con un área útil menor de unos 863 px, la parte de abajo quedaría tras la barra de tareas. Es una lectura del código (`WindowFit`, `Shell`), **sin comprobar en Windows**, y puede ser parte de por qué Inicio se veía cortado. Propuesta: abrir maximizada en ese caso.
+2. **Inicio no cabe siempre.** Con la franja de prototipo y las cinco citas de los datos de prueba, cabe con la ventana a 1366×768 y 1280×720 (en esta, por 4 px). Con el alto que quedaría al maximizar en Windows (estimado: 689 y 641 px) faltan unos 27 y 75 px; sin la franja, 0 y 42. Además, «Agenda de hoy» crece con las citas: con más, habrá barra. Alternativas no implementadas: altura máxima de esa tabla con desplazamiento propio; las cuatro tarjetas en 2×2; un encabezado más bajo.
+3. **Texto en gris en el botón principal.** Su sombra interior probablemente impida el suavizado LCD. Si en Windows se ve borroso, la opción es quitar la sombra (es del diseño).
+4. **Borroso aun con LCD.** En Linux, etiquetas, botones y campos ya usaban LCD por defecto. Si en Windows siguen borrosos, la causa probable es la falta de *hinting* y habría que decidir sobre las fuentes.
+5. **La barra lateral ya no sigue el diseño:** queda anclada arriba, como se pidió; el diseño pone «Sayab» en la mitad superior.
 
 ### Decisiones aceptadas en la auditoría
 
@@ -18,7 +26,6 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 ### Observado y no cambiado
 
 - En la vista Semana caben unos 9 caracteres del nombre; el nombre completo está en el tooltip, que ninguna captura muestra.
-- En «Agendar cita», «Nombre» y «Teléfono» siguen marcados como «(obligatorio)»: la corrección nombra solo el alta.
 - En el alta, los apellidos conservan «(al menos uno)»: no son obligatorios los dos.
 - A 1200 px de ancho, «+ Agendar cita» de la Agenda baja a una segunda línea; **se acepta**. Con las fuentes del diseño, en Linux cabe en una sola a 1200×640 (revisión propia, sin captura en el repositorio); en Windows está sin comprobar.
 
@@ -85,13 +92,14 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 ## 4. Evidencias
 
 ```
-nix develop -c ./gradlew clean check screenshots     BUILD SUCCESSFUL
-261 pruebas, 0 fallas, 0 omitidas
+nix develop -c ./gradlew --offline test --rerun-tasks     BUILD SUCCESSFUL
+272 pruebas, 0 fallas, 0 omitidas (antes 261)
+nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
 ## 5. Capturas
 
-En `capturas-p6b/`, con datos ficticios, a 1280×832 y 1280×672. Las del diseño oficial **no se publican**; están en la copia local.
+En `capturas-p6b/`, con datos ficticios, a 1280×832 y 1280×672; además, Inicio, Pacientes, Agenda con la búsqueda abierta y Agendar a 1366×768 y 1280×720, con la franja de prototipo. Las del diseño oficial **no se publican**; están en la copia local.
 
 | Pantalla | Sayab | Diseño oficial (local) |
 |---|---|---|
@@ -125,3 +133,58 @@ Con el artefacto del prototipo y **solo datos ficticios**. Además de la lista d
 6. En la Agenda, use el minicalendario, la búsqueda y «Ver esta semana». Pase el ratón sobre una cita: debe verse el nombre completo; sobre la franja de una cancelada, «Cancelada: hora, nombre». Equivoque la contraseña en el bloqueo hasta que pida esperar: el botón se apaga y la cuenta baja.
 7. Active «reducir movimiento» en Windows: los diálogos aparecen sin fundido.
 8. Lo que faltó en P6: bloqueo a los 10 minutos, cierre con la X y escala de 150 %.
+
+## 7. Correcciones de la prueba manual (D-044)
+
+### Hecho
+
+| Tarea | Cambio | Prueba |
+|---|---|---|
+| 1. Actualización del MSI | `--win-upgrade-uuid` fijo en `windows-package.yml`; versión `0.6.<run_number>` definida solo en `build.gradle` (`-PbuildNumber`, 0 en local), que la escribe en `build/jpackage/version.txt` para jpackage; «Versión X» en el inicio de sesión | `theLoginCardSaysWhichVersionIsInstalled` |
+| 2. Texto borroso | `-fx-font-smoothing-type: lcd` a todos los textos; en la práctica cambia los de la agenda, que estaban en gris | `everyTextIsSmoothedForAnLcdScreen` |
+| 3. Salto de la barra | Barra anclada arriba, sin espaciadores | `theSideMenuStaysWhereItIs…` (falla con el código anterior) |
+| 4. Inicio | Menos relleno y separación; tarjetas a 15 px; filas de 40 px sin cambio | `homeNeedsNoScrollBarAt1366x768Or1280x720` |
+| 5. Sexo vacío | «—» | `anUnknownSexIsADash…` |
+| 5. Horario ocupado | «Ese horario se cruza con la cita de … (10:00 a 10:30). Elija otra hora.», al agendar y al reprogramar. El nombre se compone en la interfaz; la excepción no lleva datos | `aTakenTimeSaysWithWhom…`, `movingAnAppointment…` |
+| 5. Archivados | Sin columna «Acción» | `theArrowsCanBeHit…` |
+| 5. Etiqueta de estado | Era un `Text` suelto, cerca de 1 px más alto que su fila; ahora es un `Label` | `theStateOfARowSitsOnTheLine…` |
+| 5. Lista de Agendar, flechas | Mismo radio y fondo que lo demás; mínimo 32×32 | captura `11`; `theArrowsCanBeHit…` |
+| 5. Búsqueda de la Agenda | Lista flotante; Esc y clic fuera la cierran (lo escrito se conserva; el clic que la cierra no agenda) | `theSearchOfTheAgendaFloats…` |
+| 5. «(obligatorio)» | Quitado de «Paciente nuevo» | `anUnknownSexIsADash…` |
+| 5. Log | Rechazos esperados en `INFO`; lo demás sigue en `SEVERE` | `aTakenTimeSaysWithWhom…`, `aWrongPasswordIsNotAFailure…` |
+
+Además:
+
+- La búsqueda flotante destapó un error: al elegir una cita de la semana que se ve, la rejilla no se volvía a dibujar y no la marcaba. Corregido (`p6b06ChoosingWhatWasSearched…`).
+- La JVM de pruebas pasa a `maxHeapSize = '1g'`: las ventanas que abren las pruebas no se liberan y los 512 MB no alcanzaban.
+
+### Causa confirmada del salto de 1 px (tarea 3)
+
+Ninguna de las dos hipótesis. `MainView` ligaba la altura preferida del espaciador de abajo a la altura del de arriba, así que cada pasada de *layout* dependía de la anterior. Medido pasada a pasada, la posición de «Inicio» fue 245, 224, 234, 229, 232 con 832 px de alto (converge oscilando) y 177, 178, 177, 178 con 672 (no converge). Un clic provoca una pasada y Tab no. El grosor de borde ya era igual en todos los estados (la prueba lo comprueba) y `snapToPixel` queda como está.
+
+### Dónde LCD vuelve a gris (tarea 2)
+
+- **Visto en el código de JavaFX** (`BaseShaderGraphics.drawString`): texto de color no opaco, composición distinta de `SRC_OVER` o destino con MSAA.
+- **Probable, sin comprobar:** botón principal (sombra interior), controles desactivados (opacidad), diálogos durante el fundido de 120 ms, y las ventanas propias de listas desplegables, calendario y *tooltips* (fondo transparente).
+- El fondo atenuado tras un diálogo no cuenta: la tarjeta del diálogo es opaca.
+
+### Actualización del MSI: prueba del usuario
+
+La versión 0.0.1 instalada **se desinstala a mano una sola vez** (Configuración → Aplicaciones): no comparte el código de actualización nuevo. Los datos están en `%LOCALAPPDATA%\Sayab-Prototipo`, fuera de la instalación.
+
+1. Desinstale la 0.0.1 e instale el MSI de una compilación **N**. El inicio de sesión debe decir «Versión 0.6.N».
+2. Capture un paciente y una cita ficticios y cierre Sayab.
+3. Instale encima el MSI de una compilación posterior (**N+1**), sin desinstalar. No debe dar error.
+4. Debe decir «Versión 0.6.N+1», seguir el paciente y la cita, y aparecer **una sola** «Sayab (prototipo)» en Aplicaciones.
+
+El número es el de ejecución del flujo `windows-package`, común a todas las ramas. «Volver a ejecutar» una corrida repite el número: para probar hacen falta dos corridas distintas. El MSI llega a 65535.
+
+### Además, en Windows
+
+1. Nitidez al 100 % y al 150 %: menú, tablas, campos, horas de la agenda, botón principal.
+2. La barra lateral no se mueve al hacer clic entre pantallas.
+3. Inicio a 1366×768 y a 150 %, con la ventana como se abre y maximizada (ver «Pendiente de decisión» 1 y 2).
+4. Búsqueda de la Agenda: abrir, Esc, clic fuera, elegir una cita de la semana visible y otra de otra semana.
+5. Agendar y reprogramar sobre una cita existente: debe decir con quién.
+
+**Sin comprobar:** el flujo de GitHub con la versión y el UUID (requiere push); solo se verificó en Linux que jpackage define `jpackage.app-version` y que Gradle nombra el jar `sayab-0.6.N.jar`.
