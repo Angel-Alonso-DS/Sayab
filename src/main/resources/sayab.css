@@ -203,6 +203,9 @@
     -fx-padding: 8px 16px;
     -fx-alignment: center-left;
 }
+/* On Home the height of a notice comes out of the table of the day. */
+.inicio .aviso { -fx-padding: 0 4px 0 16px; }
+.inicio .aviso .button { -fx-padding: 3px 12px 1px 12px; }
 .franja-prototipo { -fx-background-color: -sayab-error; -fx-text-fill: -sayab-sobre-color; -fx-font-weight: bold; -fx-padding: 4px; -fx-alignment: center; }
 .velo { -fx-background-color: rgba(34,35,42,0.45); }
 

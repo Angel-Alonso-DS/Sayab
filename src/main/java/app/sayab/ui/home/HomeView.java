@@ -57,7 +57,8 @@ public final class HomeView {
         // Notes arrive in P7.
         Tables.column(recent, "Última consulta", 130, patient -> "—");
 
-        VBox visits = new VBox(4, heading("Agenda de hoy",
+        // The notices stand over the day and not over the cards: the table gives them the room.
+        VBox visits = new VBox(4, notices, heading("Agenda de hoy",
                 Widgets.button("+ Agendar cita", actions.schedule(), "primario")), today);
         HBox.setHgrow(visits, Priority.ALWAYS);
         visits.setMinWidth(0);
@@ -76,7 +77,7 @@ public final class HomeView {
                 Widgets.button("+ Nuevo paciente", actions.register(), "primario")), recent);
         HBox day = new HBox(20, visits, indicators);
         VBox.setVgrow(day, Priority.ALWAYS);
-        VBox page = new VBox(4, notices, Widgets.bound(model.error, "error"), day, latest);
+        VBox page = new VBox(4, Widgets.bound(model.error, "error"), day, latest);
         page.getStyleClass().add("inicio");
         ScrollPane scroll = Widgets.page(page);
         // As tall as the window while it fits; the page scrolls only when even that is too much.
@@ -124,6 +125,7 @@ public final class HomeView {
         VBox texts = new VBox(4);
         model.notices.forEach(text -> texts.getChildren().add(Widgets.label(text)));
         HBox.setHgrow(texts, Priority.ALWAYS);
+        texts.setAlignment(Pos.CENTER_LEFT);
         HBox band = Widgets.row(texts,
                 Widgets.button("Entendido", model.notices::clear));
         band.getStyleClass().add("aviso");

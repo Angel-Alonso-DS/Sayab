@@ -97,6 +97,14 @@ public final class Screenshots {
         ui.click("+ Agendar cita");
         ui.type(2, "Prueba");
         shot("11-agendar");
+        ui.click("Cancelar");
+        ui.click("Inicio");
+        ui.leaveTheBackupLate("frase de prueba uno");
+        ui.click("Pacientes");
+        ui.click("Inicio");
+        // The notice that the backup just failed, over that of a late one.
+        ui.click("Entendido");
+        shot("05b-inicio-respaldo-atrasado");
     }
 
     private void walk() throws IOException {

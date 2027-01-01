@@ -324,6 +324,34 @@ class WindowTest {
     }
 
     @Test
+    void homeNeedsNoScrollBarWithTheLateBackupNotice() {
+        int run = 0;
+        for (int[] size : new int[][] {{1366, 689}, {1280, 641}}) {
+            String where = size[0] + "x" + size[1];
+            ui.close();
+            ui = new UiDriver(temporary.resolve("aviso" + run++),
+                    WindowFit.of(0, 0, size[0], size[1]), true);
+            install();
+            ui.fillWithMadeUpData();
+            ui.leaveTheBackupLate(PASSWORD);
+            ui.click("Pacientes");
+            ui.click("Inicio");
+            // The application also says that the backup just failed; that one is closed first.
+            ui.click("Entendido");
+            assertTrue(ui.text().contains("Respaldo atrasado"), where + ui.text());
+            assertTrue(ui.overflow() <= 0, where + " overflows by " + ui.overflow());
+            assertEquals(List.of(), ui.cut(), where);
+            var today = ui.tables().get(0);
+            assertEquals(12, today.rows(), where);
+            assertTrue(today.scrolls(), where + today);
+            // The header and two rows at least.
+            assertTrue(today.height() >= 38 + 2 * 40, where + today);
+            assertEquals(5, ui.tables().get(1).rows(), where);
+            assertFalse(ui.tables().get(1).scrolls(), where);
+        }
+    }
+
+    @Test
     void aLongNameInTheNextAppointmentDoesNotMakeHomeTaller() {
         ui.close();
         ui = new UiDriver(temporary.resolve("largo"), WindowFit.of(0, 0, 1280, 641), true);

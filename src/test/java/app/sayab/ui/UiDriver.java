@@ -5,10 +5,14 @@ import app.sayab.ThreadGuard;
 import app.sayab.backup.DataFolders;
 import app.sayab.ui.common.Theme;
 import app.sayab.ui.common.WindowFit;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -673,6 +677,34 @@ final class UiDriver implements AutoCloseable {
             }
             return null;
         });
+    }
+
+    /**
+     * Four days without a backup in the folder, which stopped being one, and twelve appointments
+     * on the day it then is: what Home shows with its notice of a late backup.
+     */
+    void leaveTheBackupLate(String password) {
+        long patient = patientId("Ejemplo");
+        onWorker(() -> {
+            var day = TestData.TODAY.plusDays(4);
+            for (int i = 0; i < 12; i++) {
+                context.clinic().appointments().schedule(patient, day.atTime(8 + i, 0));
+            }
+            return null;
+        });
+        Path folder = folders.suggestedBackupFolder().orElseThrow();
+        try {
+            try (var files = Files.walk(folder)) {
+                files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+            }
+            Files.writeString(folder, "not a folder");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        clock.advance(Duration.ofDays(4));
+        run(() -> shell.controller().tick());
+        type(0, password);
+        click("Desbloquear");
     }
 
     long patientId(String text) {
