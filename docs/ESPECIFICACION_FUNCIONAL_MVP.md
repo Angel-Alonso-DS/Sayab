@@ -5,7 +5,7 @@
 **Cambios respecto a v0.4 (D-025):** §5.1: un paciente con datos incompletos también se puede archivar. §5.3: un borrador de nota o de aclaratoria no se borra, puede pasar a Descartada; no se admiten aclaratorias sobre notas anuladas o descartadas. F-07: la cita pasa a Realizada al iniciar la primera nota. RQ-02: no se cierra ninguna nota con los datos incompletos (D-026).  
 **Cambios respecto a v0.3:** U-A aprobada (D-023): el alcance de §2 deja de estar condicionado. U-B aprobada en parte (D-024): RQ-01 a RQ-25, RQ-15b y RQ-43 quedan **Aprobados** en su redacción. La v0.3 se conserva en `historico/`.
 **Cambios de v0.3 respecto a v0.2:** integra el Formulario 2 (`RESPUESTAS_VALIDACION_FASE_B.md` §5, claves F2-Pn) y la decisión D-021 (R2-01, R2-02). Cambian RQ-01, 02, 04, 07 a 10, 13, 15, 16, 20, 25 a 27, 35 y 39; se añade RQ-43; se actualizan §5, §6, §7, §8 y §10. La v0.2 se conserva en `historico/`.
-**Estado:** RQ-01 a RQ-25, RQ-15b y RQ-43 están **Aprobados** (U-B parcial, D-024), y también RQ-26 a RQ-28 (D-035); dentro de ellos, lo marcado «Propuesto (Claude)» es una propuesta aceptada como provisional y se puede revisar. El resto sigue **Propuesto, con redacción por confirmar** (U-B).
+**Estado:** RQ-01 a RQ-25, RQ-15b y RQ-43 están **Aprobados** (U-B parcial, D-024), y también RQ-26 a RQ-28 (D-035) y RQ-32, RQ-33, RQ-35, RQ-36 y RQ-41 (D-040; su contenido se aprobó con D-029 y D-033); dentro de ellos, lo marcado «Propuesto (Claude)» es una propuesta aceptada como provisional y se puede revisar. El resto sigue **Propuesto, con redacción por confirmar** (U-B).
 **Complementa:** `DEFINICION_FUNCIONAL_BASE.md` (pantallas, glosario, flujos F-01 a F-04) y la matriz v0.3, que queda congelada como análisis de origen.
 **Identificadores:** RQ-nn y RNF-nn. Las pantallas se citan como «pantalla P-nn» para no confundirlas con las preguntas P-nn de v1.7 [AUDB-29]. Los RQ y RNF, nuevos, para no reutilizar los RF-nn de v1.7 (regla de v1.7 §3.7). La correspondencia con v1.7 se indica en la columna «Origen».
 
@@ -188,7 +188,7 @@ Detalle en `COTEJO_HANDOFF_V1.7.md` §3. **U-A aprobada (D-023):** lo multiusuar
 
 **Para el usuario:**
 - ~~U-A~~: aprobada (D-023).
-- U-B: confirmar la redacción del resto de la especificación (aprobada la parte de RQ-01 a RQ-25, RQ-15b y RQ-43, D-024, y RQ-26 a RQ-28, D-035).
+- U-B: confirmar la redacción del resto de la especificación (aprobada la parte de RQ-01 a RQ-25, RQ-15b y RQ-43, D-024, RQ-26 a RQ-28, D-035, y RQ-32, RQ-33, RQ-35, RQ-36 y RQ-41, D-040).
 - U-C: elegir la tecnología, según la comparación.
 - U-D: ¿sigue vigente el objetivo de portafolio?
 - U-E: exportación a PDF (N-01).

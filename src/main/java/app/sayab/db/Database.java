@@ -1,5 +1,6 @@
 package app.sayab.db;
 
+import app.sayab.ThreadGuard;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -67,6 +68,7 @@ public final class Database implements AutoCloseable {
 
     /** Creates a new encrypted database in WAL mode with the current schema. */
     public static Database create(Path file, byte[] key) throws SQLException, IOException {
+        ThreadGuard.check();
         requireKey(key);
         if (Files.exists(file)) {
             throw new FileAlreadyExistsException(file.toString());
@@ -95,6 +97,7 @@ public final class Database implements AutoCloseable {
      * in that last case it stays as it was.
      */
     public static Database open(Path file, byte[] key) throws SQLException, IOException {
+        ThreadGuard.check();
         requireKey(key);
         if (!Files.isRegularFile(file)) {
             throw new NoSuchFileException(file.toString());

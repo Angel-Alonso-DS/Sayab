@@ -1,5 +1,6 @@
 package app.sayab.clinic;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.db.Database;
 import java.io.IOException;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.sqlite.Function;
 
 /**
@@ -68,6 +70,7 @@ final class Store {
 
     /** Runs work on the database file with the connection closed; nothing else runs meanwhile. */
     synchronized void whileClosed(byte[] key, Database.FileWork work) throws IOException {
+        ThreadGuard.check();
         if (inTransaction) {
             throw new IllegalStateException("A transaction is in progress");
         }
@@ -119,6 +122,20 @@ final class Store {
         return LocalDate.now(clock);
     }
 
+    private static final DateTimeFormatter LOCAL =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm");
+
+    /** Now in local time, in the format of the times of the agenda. */
+    String localNow() {
+        return LOCAL.format(LocalDateTime.now(clock));
+    }
+
+    /** A time of the agenda as an instant; null stays null. */
+    Instant local(String value) {
+        return value == null ? null
+                : LocalDateTime.parse(value, LOCAL).atZone(clock.getZone()).toInstant();
+    }
+
     static String stamp(Instant instant) {
         return STAMP.format(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
     }
@@ -131,6 +148,7 @@ final class Store {
 
     /** Runs the work atomically. A call made from inside another one joins it. */
     synchronized <T> T transaction(Work<T> work) {
+        ThreadGuard.check();
         if (inTransaction) {
             return read(work);
         }
@@ -157,6 +175,7 @@ final class Store {
     }
 
     synchronized <T> T read(Work<T> work) {
+        ThreadGuard.check();
         try {
             return work.run();
         } catch (SQLException e) {
@@ -244,8 +263,14 @@ final class Store {
 
     /** The messages of the triggers become domain errors. Only class and code are logged. */
     private static ClinicException translate(SQLException error) {
-        AppLog.failure(LOG, "Operation failed", error);
         String message = String.valueOf(error.getMessage());
+        // The rules a user can run into; anything else is a failure.
+        if (Stream.of("se encima", "El paciente ya existe", "datos incompletos", "vacia",
+                "tiene una nota vigente").anyMatch(message::contains)) {
+            AppLog.refusal(LOG, "Operation refused", error);
+        } else {
+            AppLog.failure(LOG, "Operation failed", error);
+        }
         if (message.contains("se encima")) {
             return new ClinicException.SlotTaken();
         }
@@ -264,6 +289,7 @@ final class Store {
         // 19 is SQLITE_CONSTRAINT.
         return (error.getErrorCode() & 0xff) == 19
                 ? new ClinicException.NotAllowed("La operación no está permitida.")
-                : new ClinicException("No se pudo completar la operación.");
+                : new ClinicException("No se pudo terminar. Intente de nuevo y, si vuelve"
+                    + " a pasar, cierre y abra Sayab.");
     }
 }

@@ -1,0 +1,355 @@
+/* docs/DISENO_VISUAL.md §2. Every colour is a variable of .root: StyleTest measures them. */
+.root {
+    -sayab-fondo: #FFF9EA;
+    -sayab-primario: #243B8F;
+    -sayab-acento: #24718F;
+    -sayab-sobre-color: #FFFFFF;
+    -sayab-texto: #22232A;
+    -sayab-texto-secundario: #5A5C66;
+    -sayab-placeholder: #6B6D76;
+    -sayab-borde: #B6B1AA;
+    -sayab-borde-campo: #948F88;
+    -sayab-error: #9A1B1E;
+    -sayab-fila-hover: #F5EDD8;
+    -sayab-columna-hoy: #EAF1F0;
+    -sayab-desactivado: #8A8C94;
+
+    /* U-UI-2 */
+    -sayab-cita-pendiente-fondo: #24718F;
+    -sayab-cita-pendiente-texto: #FFFFFF;
+    -sayab-cita-realizada-fondo: #2E7A1E;
+    -sayab-cita-realizada-texto: #FFFFFF;
+    -sayab-cita-cancelada-fondo: #E9E4DA;
+    -sayab-cita-cancelada-texto: #22232A;
+    -sayab-cita-ausente-fondo: #B6B1AA;
+    -sayab-cita-ausente-texto: #22232A;
+
+    -sayab-estado-pendiente: #7A6418;
+    -sayab-estado-realizada: #2E7A1E;
+    -sayab-estado-cancelada: #5A5C66;
+    -sayab-estado-ausente: #22232A;
+
+    -color-bg-default: -sayab-fondo;
+    -color-bg-overlay: -sayab-fondo;
+    -color-bg-subtle: -sayab-fondo;
+    -color-fg-default: -sayab-texto;
+    -color-fg-muted: -sayab-texto-secundario;
+    -color-accent-emphasis: -sayab-primario;
+    -color-accent-fg: -sayab-primario;
+    -color-accent-muted: -sayab-acento;
+    -color-accent-subtle: -sayab-fila-hover;
+    -color-border-default: -sayab-borde;
+    -color-border-muted: -sayab-borde;
+    -fx-background-color: -sayab-fondo;
+    -fx-font-family: "Baloo 2";
+    -fx-font-size: 14px;
+}
+
+/* Type */
+.marca { -fx-font-family: "Nunito ExtraBold"; -fx-font-size: 28px; -fx-text-fill: -sayab-primario; }
+.titulo { -fx-font-family: "Nunito"; -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; }
+.titulo-dialogo { -fx-font-family: "Nunito"; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; }
+.subtitulo { -fx-font-family: "Baloo 2 Medium"; -fx-font-size: 16px; -fx-text-fill: -sayab-primario; }
+.secundario { -fx-text-fill: -sayab-texto-secundario; }
+.error { -fx-text-fill: -sayab-error; }
+.codigo { -fx-font-family: "Monospaced"; -fx-font-size: 22px; -fx-font-weight: bold; }
+
+/*
+ * The line of Baloo 2 is 1.6 em, most of the extra below the baseline: in controls the text sits
+ * high, so the top padding is 2 px more than the bottom one.
+ */
+
+/* What is read and typed is larger than what names it. */
+.table-view, .list-view, .text-field, .password-field, .combo-box-base, .renglon, .lista,
+.dato { -fx-font-size: 15px; }
+.secundario, .error { -fx-font-size: 13px; }
+
+/* Buttons: pills; the only shadow of the design is in the main one. */
+.button, .toggle-button {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-insets: 0;
+    -fx-background-radius: 999px;
+    -fx-border-color: -sayab-borde-campo;
+    -fx-border-width: 2px;
+    -fx-border-radius: 999px;
+    -fx-text-fill: -sayab-primario;
+    -fx-font-weight: bold;
+    -fx-padding: 6px 16px 4px 16px;
+    -fx-cursor: hand;
+}
+.button:hover, .toggle-button:hover { -fx-background-color: -sayab-fila-hover; }
+.button.primario, .button.primario:hover {
+    -fx-background-color: -sayab-primario;
+    -fx-border-color: -sayab-primario;
+    -fx-text-fill: -sayab-fondo;
+    -fx-effect: innershadow(one-pass-box, rgba(0,0,0,0.35), 2, 0, 0, -2);
+}
+.toggle-button:selected, .button.vista-activa {
+    -fx-background-color: -sayab-acento;
+    -fx-border-color: -sayab-acento;
+    -fx-text-fill: -sayab-sobre-color;
+}
+.button.enlace, .button.enlace:hover {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sayab-acento;
+    -fx-font-weight: normal;
+    -fx-padding: 0 4px;
+}
+.button.enlace:hover, .button.enlace:focused { -fx-underline: true; }
+.button.enlace:focus-visible,
+.button.enlace:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo; -fx-background-insets: -4px, -2px; }
+
+/* A card with a figure (design §5); a button only where it opens something. */
+.indicadora, .button.indicadora, .button.indicadora:hover {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-radius: 23px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 23px;
+    -fx-padding: 2px 8px 0 8px;
+}
+.button.indicadora:hover { -fx-background-color: -sayab-fila-hover; }
+.indicadora .label { -fx-text-fill: -sayab-texto; -fx-font-weight: normal; -fx-font-size: 15px; }
+.indicadora .label.secundario { -fx-text-fill: -sayab-texto-secundario; -fx-font-size: 13px; }
+.indicadora .label.cifra { -fx-font-family: "Nunito"; -fx-font-weight: bold; -fx-font-size: 22px; -fx-text-fill: -sayab-primario; }
+.button.peligro { -fx-border-color: -sayab-error; -fx-text-fill: -sayab-error; }
+.button.terciario { -fx-background-color: transparent; -fx-border-color: transparent; }
+.button.terciario:hover { -fx-background-color: -sayab-fila-hover; }
+.button.terciario:focus-visible,
+.button.terciario:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo; }
+.grupo { -fx-padding: 12px 0 0 0; -fx-border-color: -sayab-borde transparent transparent transparent; -fx-border-width: 2px 0 0 0; }
+.button.pagina { -fx-padding: 6px 12px 4px 12px; }
+
+/* Fields */
+.text-field, .password-field, .combo-box-base {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-insets: 0;
+    -fx-background-radius: 14px;
+    -fx-border-color: -sayab-borde-campo;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-prompt-text-fill: -sayab-placeholder;
+}
+.text-field, .password-field { -fx-padding: 9px 12px 7px 12px; }
+.combo-box > .list-cell { -fx-padding: 9px 12px 7px 12px; }
+.text-field:focused, .password-field:focused, .combo-box-base:focused, .combo-box-base:contains-focus {
+    -fx-border-color: -sayab-primario;
+}
+/* Buttons of which one is chosen: framed only when wanting. */
+.opciones { -fx-border-color: transparent; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 8px 10px; }
+.con-error, .con-error:focused, .con-error:contains-focus,
+.hora-mal, .hora-mal:focused { -fx-border-color: -sayab-error; }
+.date-picker > .text-field, .date-picker > .text-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.date-picker > .arrow-button { -fx-background-color: transparent; }
+.radio-button, .check-box { -fx-background-color: transparent; }
+
+/* The keyboard focus: a ring of 2 px, 2 px away. */
+.button:focus-visible, .toggle-button:focus-visible,
+.button:foco-teclado, .toggle-button:foco-teclado {
+    -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo;
+    -fx-background-insets: -4px, -2px, 0;
+}
+.button.primario:focus-visible,
+.button.primario:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-primario; }
+.toggle-button:selected:focus-visible, .button.vista-activa:focus-visible,
+.toggle-button:selected:foco-teclado, .button.vista-activa:foco-teclado {
+    -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-acento;
+}
+.text-field:focus-visible, .password-field:focus-visible, .combo-box-base:focus-visible,
+.table-view:focus-visible, .list-view:focus-visible,
+.text-field:foco-teclado, .password-field:foco-teclado, .combo-box-base:foco-teclado,
+.table-view:foco-teclado, .list-view:foco-teclado {
+    -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo;
+    -fx-background-insets: -4px, -2px, 0;
+}
+.radio-button:focus-visible > .radio, .check-box:focus-visible > .box,
+.radio-button:foco-teclado > .radio, .check-box:foco-teclado > .box {
+    -fx-border-color: -sayab-primario;
+    -fx-border-width: 2px;
+    -fx-border-insets: -4px;
+    -fx-border-radius: 999px;
+}
+
+/* Structure: lines and radii on the same ivory everywhere. */
+.menu { -fx-padding: 24px 28px 24px 44px; -fx-pref-width: 236px; }
+.menu .marca { -fx-padding: 0 0 40px 14px; }
+.menu .button {
+    -fx-border-color: transparent;
+    -fx-alignment: center-left;
+    -fx-max-width: 10000px;
+    -fx-graphic-text-gap: 12px;
+    -fx-padding: 8px 14px 6px 14px;
+}
+.menu .button:hover { -fx-background-color: -sayab-fila-hover; }
+.menu .button.activo { -fx-background-color: -sayab-primario; -fx-text-fill: -sayab-fondo; }
+.menu .button.activo:focus-visible,
+.menu .button.activo:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-primario; }
+.menu .button:disabled { -fx-opacity: 1; -fx-text-fill: -sayab-desactivado; }
+.menu .icono { -fx-background-color: -sayab-primario; }
+.menu .button.activo .icono { -fx-background-color: -sayab-fondo; }
+.menu .button:disabled .icono { -fx-background-color: -sayab-desactivado; }
+.encabezado { -fx-padding: 22px 28px 14px 0; -fx-alignment: center-left; }
+.marco { -fx-padding: 0 28px 24px 0; }
+.contenedor, .tarjeta {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-radius: 23px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 23px;
+}
+.contenedor { -fx-padding: 18px 22px; }
+.contenedor.compacto { -fx-padding: 4px 16px; }
+.tarjeta { -fx-padding: 24px; }
+/* So that the scroll bar does not lie over what is at the right. */
+.pagina-con-barra { -fx-padding: 0 12px 0 0; }
+.aviso {
+    -fx-background-color: -sayab-fila-hover;
+    -fx-background-radius: 14px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 8px 16px;
+    -fx-alignment: center-left;
+}
+/* On Home the height of a notice comes out of the table of the day. */
+.inicio .aviso { -fx-padding: 0 4px 0 16px; }
+.inicio .aviso .button { -fx-padding: 3px 12px 1px 12px; }
+.franja-prototipo { -fx-background-color: -sayab-error; -fx-text-fill: -sayab-sobre-color; -fx-font-weight: bold; -fx-padding: 4px; -fx-alignment: center; }
+.velo { -fx-background-color: rgba(34,35,42,0.45); }
+
+/* Tables */
+.table-view {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-radius: 14px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 2px;
+}
+.table-view .column-header-background { -fx-background-color: -sayab-primario, -sayab-fondo; -fx-background-insets: 0, 0 0 2px 0; }
+.table-view .column-header, .table-view .filler { -fx-background-color: transparent; -fx-border-color: transparent; -fx-size: 38px; }
+.table-view .column-header .label { -fx-text-fill: -sayab-primario; -fx-font-weight: normal; -fx-alignment: center-left; }
+.table-view .table-row-cell { -fx-background-color: -sayab-borde, -sayab-fondo; -fx-background-insets: 0, 0 0 1px 0; -fx-cell-size: 40px; }
+.table-view .table-row-cell:hover, .table-view .table-row-cell:selected { -fx-background-color: -sayab-borde, -sayab-fila-hover; }
+.table-view .table-row-cell:empty, .table-view .table-row-cell:empty:hover { -fx-background-color: transparent; }
+.table-view .table-cell { -fx-text-fill: -sayab-texto; -fx-alignment: center-left; -fx-border-color: transparent; }
+
+/* What is selected has a bar at the left; the mouse over it changes only the ground. */
+.table-view .table-row-cell:filled:selected, .table-view .table-row-cell:filled:selected:hover {
+    -fx-background-color: -sayab-borde, -sayab-primario, -sayab-fila-hover;
+    -fx-background-insets: 0, 0 0 1px 0, 0 0 1px 4px;
+}
+
+.list-view.lista-pacientes {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-insets: 0;
+    -fx-background-radius: 14px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 6px;
+}
+.lista-pacientes .list-cell { -fx-background-color: -sayab-fondo; -fx-background-radius: 8px; }
+.lista-pacientes .list-cell:filled:hover, .lista-pacientes .list-cell:filled:selected {
+    -fx-background-color: -sayab-fila-hover;
+    -fx-text-fill: -sayab-texto;
+}
+.lista-pacientes .list-cell:filled:selected {
+    -fx-background-color: -sayab-primario, -sayab-fila-hover;
+    -fx-background-insets: 0, 0 0 0 4px;
+}
+
+/* Agenda */
+.rejilla { -fx-background-color: -sayab-fondo; }
+.rejilla-marco {
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 2px;
+}
+.cabecera { -fx-border-color: -sayab-primario; -fx-border-width: 0 0 2px 0; }
+.desplazable, .desplazable > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
+.dia-cabecera { -fx-fill: -sayab-primario; }
+.barra-agenda { -fx-alignment: center-left; }
+.barra-agenda .button { -fx-padding: 6px 12px 4px 12px; }
+.barra-agenda .button.flecha { -fx-padding: 3px 4px 1px 4px; }
+.rango { -fx-fill: -sayab-primario; }
+.button.flecha, .button.dia, .button.renglon {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-weight: normal;
+}
+.button.flecha { -fx-font-size: 16px; -fx-padding: 3px 8px 1px 8px; }
+.button.flecha, .button.flecha-pagina, .barra-agenda .button.flecha { -fx-min-width: 32px; -fx-min-height: 32px; }
+.minicalendario {
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 4px;
+    -fx-vgap: 1px;
+}
+.dia-nombre { -fx-text-fill: -sayab-primario; -fx-font-size: 13px; }
+.button.dia { -fx-text-fill: -sayab-texto; -fx-font-size: 13px; -fx-padding: 3px 0 1px 0; }
+.button.dia:hover { -fx-background-color: -sayab-fila-hover; }
+.button.dia.hoy { -fx-border-color: -sayab-acento; }
+.button.dia.elegido { -fx-background-color: -sayab-primario; -fx-text-fill: -sayab-fondo; }
+.button.renglon {
+    -fx-text-fill: -sayab-texto;
+    -fx-alignment: center-left;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-color: transparent transparent -sayab-borde transparent;
+    -fx-border-width: 0 0 2px 0;
+    -fx-padding: 8px 12px 6px 12px;
+}
+.button.renglon:hover { -fx-background-color: -sayab-fila-hover; }
+.button.dia:focus-visible, .button.flecha:focus-visible, .button.renglon:focus-visible,
+.button.dia:foco-teclado, .button.flecha:foco-teclado, .button.renglon:foco-teclado {
+    -fx-border-color: -sayab-primario;
+    -fx-border-width: 2px;
+}
+.button.dia.elegido:focus-visible,
+.button.dia.elegido:foco-teclado { -fx-background-color: -sayab-primario; }
+.resultados, .resultados > .viewport { -fx-background-color: -sayab-fondo; -fx-background: -sayab-fondo; }
+.resultados { -fx-background-radius: 14px; -fx-border-color: -sayab-borde-campo; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 4px; }
+/* The result the keyboard is on, and the one last chosen. */
+.resultados .button.renglon:focused, .resultados .button.renglon.elegido {
+    -fx-background-color: -sayab-primario, -sayab-fila-hover;
+    -fx-background-insets: 0, 0 0 0 4px;
+}
+.cita.cita-resaltada, .cita:focus-visible, .cita:foco-teclado { -fx-border-color: -sayab-texto; -fx-border-width: 3px; -fx-border-style: solid; }
+.linea { -fx-stroke: -sayab-borde; }
+.hueco-hora { -fx-fill: -sayab-texto-secundario; }
+.cita { -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-padding: 2px 6px; -fx-cursor: hand; }
+.cita-pendiente { -fx-background-color: -sayab-cita-pendiente-fondo; }
+.cita-pendiente .texto-cita { -fx-text-fill: -sayab-cita-pendiente-texto; }
+.cita-realizada { -fx-background-color: -sayab-cita-realizada-fondo; }
+.cita-realizada .texto-cita { -fx-text-fill: -sayab-cita-realizada-texto; }
+.cita-cancelada { -fx-background-color: -sayab-cita-cancelada-fondo; -fx-border-color: -sayab-borde; -fx-border-width: 2px; -fx-border-style: segments(6, 4); }
+.cita-cancelada .texto-cita { -fx-text-fill: -sayab-cita-cancelada-texto; }
+.cita-cancelada .texto-cita .text { -fx-strikethrough: true; }
+.cita-estrecha { -fx-padding: 0; }
+.cita .texto-cita { -fx-font-size: 13px; }
+.cita-ausente { -fx-background-color: -sayab-cita-ausente-fondo; }
+.cita-ausente .texto-cita { -fx-text-fill: -sayab-cita-ausente-texto; }
+.columna-hoy { -fx-fill: -sayab-columna-hoy; }
+.linea-ahora { -fx-stroke: -sayab-acento; -fx-stroke-width: 2px; }
+.icono-ausente { -fx-background-color: -sayab-cita-ausente-texto; }
+
+.estado-pendiente { -fx-text-fill: -sayab-estado-pendiente; }
+.estado-realizada { -fx-text-fill: -sayab-estado-realizada; }
+.estado-cancelada { -fx-text-fill: -sayab-estado-cancelada; -fx-strikethrough: true; }
+.estado-cancelada .text { -fx-strikethrough: true; }
+.estado-ausente { -fx-text-fill: -sayab-estado-ausente; }
+
+/*
+ * The fonts carry no hinting: on Windows gray smoothing leaves them blurred. By type and by class,
+ * to reach the plain texts and those inside controls.
+ */
+Text, .text { -fx-font-smoothing-type: lcd; }
+/* Titles are large enough to do without it, and show its colour fringes. */
+.marca .text, .titulo .text, .titulo-dialogo .text, .seccion .text { -fx-font-smoothing-type: gray; }

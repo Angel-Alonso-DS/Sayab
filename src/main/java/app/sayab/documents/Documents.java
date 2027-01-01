@@ -1,5 +1,6 @@
 package app.sayab.documents;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.backup.DataFolders;
 import app.sayab.clinic.ClinicException;
@@ -51,6 +52,7 @@ public final class Documents {
      * that a cut left without a row are set aside first.
      */
     public static Documents open(Session session, DataFolders folders) {
+        ThreadGuard.check();
         Documents documents = new Documents(session, folders);
         documents.quarantineOrphans();
         return documents;
@@ -74,6 +76,7 @@ public final class Documents {
 
     private long attach(Path source, long patientId, Long noteId, Long addendumId)
             throws DocumentException {
+        ThreadGuard.check();
         DocumentLog log = log();
         byte[] content = load(source);
         try {
@@ -138,6 +141,7 @@ public final class Documents {
 
     /** Decrypts in memory. Withdrawn documents can still be read. */
     public Content read(long id) throws DocumentException {
+        ThreadGuard.check();
         DocumentLog.Entry entry = log().find(id);
         if (!DocumentFile.NAME.matcher(entry.fileName()).matches()) {
             throw DocumentException.damaged();
@@ -157,6 +161,7 @@ public final class Documents {
      * grows with their size; it is not for the thread of the interface.
      */
     public static int countMissingOrDamaged(Session session, DataFolders folders) {
+        ThreadGuard.check();
         Path folder = folders.data().resolve(DataFolders.DOCUMENTS);
         int count = 0;
         for (Map.Entry<String, String> row
