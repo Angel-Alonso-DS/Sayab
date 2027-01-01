@@ -8,9 +8,7 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 **De D-046 y D-047**
 
-- **«Complete los datos marcados en rojo.»** se conserva arriba en el alta y al completar datos: señala los campos, no repite sus mensajes. «Sus datos» (primer arranque) conserva «Falta: …», porque sus campos no tienen mensaje propio.
-- **Restaurar, «carpeta de respaldos configurada»:** la que elige la usuaria se guarda dentro de la base cifrada, que no se puede leer antes de restaurar. Se usa la carpeta por defecto (`OneDrive\Sayab Respaldos`), luego OneDrive y luego la personal. Recordar la elegida exigiría guardarla fuera de la base.
-- **Agendar, búsqueda sin coincidencias:** la lista queda vacía, sin texto. No se pidió uno; propuesta: «Ningún paciente coincide con la búsqueda.».
+- **«Sus datos» (primer arranque)** conserva «Falta: …», porque sus campos no tienen mensaje propio.
 - **Listas cerradas:** ↓ ya no cambia el valor; ↑ todavía sí. No se pidió cambiarlo.
 
 **Anteriores**
@@ -308,3 +306,7 @@ Informado por el usuario: la tabla con la barra, Espacio, las confirmaciones y l
 4. En el código, «Atrás» dos veces y continuar: mismo código. Después, entre con él desde «¿Olvidó su contraseña?».
 
 **Sin comprobar en Windows:** todo lo de este apartado.
+
+**Decisiones posteriores:** aprobadas la carpeta inicial de «Elegir otro archivo…» (la que la usuaria elige está dentro de la base cifrada y no se puede leer antes de restaurar) y «Complete los datos marcados en rojo.» en el alta. En Agendar, una búsqueda sin coincidencias dice «Ningún paciente coincide con la búsqueda. Elija «Paciente nuevo» para registrarlo.» (`theListOfTheAppointmentForm…`). La prueba del código conservado cambia la contraseña al volver atrás: abren la nueva y el código; la anterior, no.
+
+En Windows: en Agendar, busque un nombre que no exista.
