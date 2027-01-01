@@ -8,9 +8,10 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 1. **Con las dos franjas a la vez, Inicio vuelve a desplazarse:** justo después de fallar el respaldo al bloquear aparece además la franja general de la aplicación; con ella y la de respaldo atrasado sobran 15 px a 1366×689 y 63 px a 1280×641. Al cerrarla con «Entendido», cabe. No se tocó esa franja.
 2. **El aviso ya no cruza toda la página:** está sobre «Agenda de hoy», junto a las tarjetas, para que sea la tabla la que ceda la altura (§8).
-3. **Texto en gris en el botón principal.** Su sombra interior probablemente impida el suavizado LCD. Si en Windows se ve borroso, la opción es quitar la sombra (es del diseño).
-4. **Borroso aun con LCD.** En Linux, etiquetas, botones y campos ya usaban LCD por defecto. Si en Windows siguen borrosos, la causa probable es la falta de *hinting* y habría que decidir sobre las fuentes.
-5. **La barra lateral ya no sigue el diseño:** queda anclada arriba, como se pidió; el diseño pone «Sayab» en la mitad superior.
+3. **Títulos en gris (D-045):** el encargo dice «20 px o más», pero también enumera títulos de sección (16 px) y de diálogo (18 px). Se siguió la enumeración. Si vale el límite de tamaño, esos dos vuelven a LCD.
+4. **Texto en gris en el botón principal.** Su sombra interior probablemente impida el suavizado LCD. Si en Windows se ve borroso, la opción es quitar la sombra (es del diseño).
+5. **Borroso aun con LCD.** En Linux, etiquetas, botones y campos ya usaban LCD por defecto. Si en Windows siguen borrosos, la causa probable es la falta de *hinting* y habría que decidir sobre las fuentes.
+6. **La barra lateral ya no sigue el diseño:** queda anclada arriba, como se pidió; el diseño pone «Sayab» en la mitad superior.
 
 ### Decisiones aceptadas en la auditoría
 
@@ -93,13 +94,13 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew --offline check --rerun-tasks    BUILD SUCCESSFUL
-279 pruebas, 0 fallas, 0 omitidas (antes 277; 261 antes de la prueba manual)
+290 pruebas, 0 fallas, 0 omitidas (antes 279; 261 antes de la primera prueba manual)
 nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
 ## 5. Capturas
 
-En `capturas-p6b/`, con datos ficticios, a 1280×832 y 1280×672; además, Inicio, Pacientes, Agenda con la búsqueda abierta y Agendar a 1366×689 y 1280×641 (área de cliente con la ventana maximizada), con la franja de prototipo y 12 citas en el día; e Inicio con el aviso de respaldo atrasado (`05b`). Las del diseño oficial **no se publican**; están en la copia local.
+En `capturas-p6b/`, con datos ficticios, a 1280×832 y 1280×672; además, Inicio, Pacientes, Agenda con la búsqueda abierta y Agendar a 1366×689 y 1280×641 (área de cliente con la ventana maximizada), con la franja de prototipo y 12 citas en el día; Inicio con el aviso de respaldo atrasado (`05b`) e Inicio a 1920×1009. Las del diseño oficial **no se publican**; están en la copia local.
 
 | Pantalla | Sayab | Diseño oficial (local) |
 |---|---|---|
@@ -214,3 +215,28 @@ Las pruebas y capturas restauran la ventana para fijar su tamaño; **ninguna pru
 - **Corrección:** el temporizador se detiene al ocultar la ventana. Se quitó `maxHeapSize = '1g'`: las pruebas usan los 512 MB por defecto de Gradle.
 - Dos corridas de `check` con `Heap Max Capacity: 512M`: 279 en verde, con 4 a 6 recolecciones completas (antes unas 25). Algunas dejan hasta 494 MB y una posterior baja a 46 MB: el resto son referencias blandas que la JVM descarta cuando le falta sitio.
 - La aplicación crea un solo `Shell` y termina al cerrarlo; para ella no cambia nada y `maxHeapSize` nunca le afectó (el instalador no fija límite).
+
+## 9. Segunda prueba manual en Windows (D-045)
+
+Resultado informado por el usuario: la nitidez mejora, el cierre con la X respalda y cierra, y la fecha escrita se normaliza.
+
+| Punto | Cambio | Prueba |
+|---|---|---|
+| 1. Hora escrita | Campo de texto en «Agendar cita» y «Reprogramar» en lugar del selector. La lógica está en `TimeText` (pura) y `TimeInput` | `TimeTextTest`, `aTimeIsTyped…`, `theTimeBeingTyped…` |
+| 2. Títulos en gris | Nombre de la app, encabezado, títulos de sección (`.seccion`) y de diálogo; lo demás sigue en LCD | `titlesAreSmoothedInGray…` |
+| 3. Tarjetas de Inicio | Se reparten la altura de «Agenda de hoy», iguales, hasta 160 px | `theFourCardsShareTheHeightOfTheDay` (1920×1009, 1280×832, 1366×689, 1280×641) |
+
+### Cómo se comporta el campo de hora
+
+- Solo entran dígitos y un «:». Se inserta solo tras dos dígitos, o tras uno si no puede empezar una hora de dos (3 a 9): «930» se ve `9:30`. Se puede escribir a mano («9:5»).
+- Lo que se ve es lo que se lee: «130» se ve `13:0` y vale 13:00, no 01:30. Para la 01:30 se escribe «0130» o «1:30».
+- Al salir del campo o al guardar se normaliza. Fuera de 00:00–23:59 queda lo escrito, con borde rojo y «La hora va de 00:00 a 23:59.».
+- ↑ suma y ↓ resta 10 minutos, sin pasar de un día a otro. Ya no hay lista de horas ni se limita a múltiplos de 10.
+
+### En Windows
+
+1. «Agendar cita» y «Reprogramar»: escriba 9, 930, 0930 y 9:5; pruebe ↑↓, 2500 y Enter sin salir del campo.
+2. Nitidez de títulos (en gris) frente al resto (LCD), al 100 % y al 150 %.
+3. Inicio maximizado y restaurado: las cuatro tarjetas iguales y alineadas con la tabla del día.
+
+**Sin comprobar en Windows:** los tres puntos.
