@@ -6,6 +6,15 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ### Pendiente de decisión
 
+**De D-046 y D-047**
+
+- **La búsqueda de la Agenda solo mira los primeros 8 pacientes que coinciden** (por apellido). Si coinciden más y el único con cita pendiente es posterior, dice «Ningún paciente con ese nombre tiene citas pendientes», y no es cierto. Ya ocurría con el texto anterior. La búsqueda también admite teléfono. Propuesta: buscar entre las citas pendientes de todos los que coinciden.
+- **Lista de activos vacía con todos los pacientes archivados:** ninguno de los tres textos aprobados aplica; conserva «Sin resultados.». Propuesta: «No hay pacientes activos.».
+- **«Complete los datos marcados en rojo.»** se aplicó al alta y a completar datos. «Agendar cita» y «Sus datos» conservan «Falta: …».
+- **Listas cerradas:** ↓ ya no cambia el valor; ↑ todavía sí. No se pidió cambiarlo.
+
+**Anteriores**
+
 1. **Con las dos franjas a la vez, Inicio vuelve a desplazarse:** justo después de fallar el respaldo al bloquear aparece además la franja general de la aplicación; con ella y la de respaldo atrasado sobran 15 px a 1366×689 y 63 px a 1280×641. Al cerrarla con «Entendido», cabe. No se tocó esa franja.
 2. **El aviso ya no cruza toda la página:** está sobre «Agenda de hoy», junto a las tarjetas, para que sea la tabla la que ceda la altura (§8).
 3. **Títulos en gris (D-045):** el encargo dice «20 px o más», pero también enumera títulos de sección (16 px) y de diálogo (18 px). Se siguió la enumeración. Si vale el límite de tamaño, esos dos vuelven a LCD.
@@ -94,7 +103,7 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew --offline check --rerun-tasks    BUILD SUCCESSFUL
-290 pruebas, 0 fallas, 0 omitidas (antes 279; 261 antes de la primera prueba manual)
+314 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
 nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
@@ -240,3 +249,39 @@ Resultado informado por el usuario: la nitidez mejora, el cierre con la X respal
 3. Inicio maximizado y restaurado: las cuatro tarjetas iguales y alineadas con la tabla del día.
 
 **Sin comprobar en Windows:** los tres puntos.
+
+## 10. Fecha, listas y revisión de interfaz (D-046 y D-047)
+
+Resultado informado por el usuario de la prueba anterior: el MSI se instala encima sin perder datos; ventana, hora, títulos, tarjetas y fecha sin salir del campo, correctos.
+
+| Punto | Cambio | Prueba |
+|---|---|---|
+| A.1 Fecha | «/» automática (`DateText`, pura). La barra va tras dos dígitos, o tras uno si ya no cabe otro (día 4–9, mes 2–9). Año de 2 dígitos: 20AA en citas; en nacimiento, 19AA si AA es mayor que el año actual | `DateTextTest`, `aDateGetsItsBars…` |
+| A.2 Listas | ↓ y Espacio abren; un solo punto (`Widgets.dropdown`) | `aListOpens…`, `escClosesOnly…` |
+| A.3 Sexo | Botones de opción | `theSexIsChosen…` |
+| B.4 Selección | Barra `primario` de 4 px en tablas, lista de pacientes y resultados de búsqueda | `whatIsSelected…`, `theListOfPatientsAndTheResults…` |
+| B.5 Foco | Vuelve a lo que abrió el diálogo | `theFocusGoesBack…` |
+| B.6 Confirmaciones | Pregunta y verbo; «Volver» resaltado | `aConfirmationAsks…` |
+| B.7 Espera | `mm:ss` | `theWaitIsSaid…` |
+| B.8 Código | Dos pasos | `theCodeIsOutOfSight…` |
+| B.9 `.codigo` | `Monospaced` | la misma |
+| B.10 Tarjetas | Cifra en Nunito 22 px; solo «Notas por cerrar» es botón | `onlyTheCard…`, `homeNeedsNoScrollBar…` |
+| B.11 Fecha vacía | «Falta este dato.» | `anEmptyDateIsMissing…` |
+| B.12 Textos | Incluidos los decididos después (abajo) | pruebas existentes actualizadas |
+
+- **Esc y listas:** no hizo falta tocar el filtro global. La lista o el calendario abiertos son ventanas propias que reciben la tecla antes y la consumen; la prueba envía teclas reales (`Robot`), también con un calendario dentro de «Agendar cita».
+- **Error corregido:** al salir de una fecha imposible (31/02), el campo se vaciaba y al guardar se decía que faltaba. Ahora conserva lo escrito.
+- **Próxima cita:** la cifra grande es la hora; «con Nombre» va a 15 px en la misma línea y un nombre largo termina en «...».
+- **Tarjetas:** nombre y cifra se solapan en la caja de línea para caber a 1280×641.
+- **Decisiones posteriores:** vacío de la búsqueda de la Agenda («Ningún paciente con ese nombre tiene citas pendientes.»); tres vacíos en Pacientes (sin pacientes, sin coincidencias, sin archivados); el código avisa que «Al terminar esta configuración ya no se vuelve a mostrar.». Cada uno con prueba en `ControlsTest`. La corrección de la fecha imposible quedó aprobada.
+- Textos comprobados contra el código: el respaldo incompleto sí se guarda; el atrasado sí se reintenta al cerrar; tras entrar con el código, este sigue valiendo.
+
+### En Windows
+
+1. Fecha: 01012027, 1/1/27, una imposible (31022027) y salir; el calendario sigue funcionando.
+2. Lista de tipo de sangre y filtro de Pacientes: ↓, Espacio, Intro, Esc, F4 y Alt+↓.
+3. Selección y foco: recorra las tablas; abra y cierre un diálogo con el teclado.
+4. Vacíos: Pacientes sin pacientes, con una búsqueda sin coincidencias y en Archivados; búsqueda de la Agenda sin resultados.
+5. Primer arranque: los dos pasos del código. Bloqueo: equivoque la contraseña hasta la espera.
+
+**Sin comprobar en Windows:** todo lo de esta sección.
