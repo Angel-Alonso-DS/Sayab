@@ -134,6 +134,8 @@ public final class Shell {
         }));
         second.setCycleCount(Animation.INDEFINITE);
         second.play();
+        // A running animation is kept by JavaFX, and with it the window and all it shows.
+        stage.setOnHidden(event -> second.stop());
         controller.start();
     }
 
