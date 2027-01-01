@@ -213,6 +213,21 @@ class WindowTest {
     }
 
     @Test
+    void p6bAWeekBlockHasTheTimeAboveTheNameAndADayBlockOneLine() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+
+        String name = "Ejemplo Prueba, Paciente";
+        assertTrue(ui.blocks().contains(List.of("09:00", name, name)), ui.blocks().toString());
+
+        ui.click("Día");
+        String today = "Muestra Prueba, Paciente";
+        assertTrue(ui.blocks().contains(List.of("08:00 " + today, today)),
+                ui.blocks().toString());
+    }
+
+    @Test
     void p6b06ChoosingWhatWasSearchedMarksItInTheGrid() {
         install();
         ui.fillWithMadeUpData();

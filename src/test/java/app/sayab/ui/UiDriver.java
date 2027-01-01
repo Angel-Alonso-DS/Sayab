@@ -19,6 +19,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -249,6 +250,23 @@ final class UiDriver implements AutoCloseable {
             type(1, "contraseña equivocada");
             click("Entrar");
         }
+    }
+
+    /** The texts of the lines of each appointment of the grid, and of its tooltip. */
+    List<List<String>> blocks() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains("cita"))
+                .map(node -> {
+                    List<String> texts = new ArrayList<>();
+                    ((Parent) node).getChildrenUnmodifiable().stream()
+                            .filter(Labeled.class::isInstance)
+                            .forEach(line -> texts.add(((Labeled) line).getText()));
+                    node.getProperties().values().stream()
+                            .filter(Tooltip.class::isInstance)
+                            .forEach(tip -> texts.add(((Tooltip) tip).getText()));
+                    return texts;
+                })
+                .toList());
     }
 
     long count(String styleClass) {

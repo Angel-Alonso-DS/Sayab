@@ -216,6 +216,8 @@
 .desplazable, .desplazable > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
 .dia-cabecera { -fx-fill: -sayab-primario; }
 .barra-agenda { -fx-alignment: center-left; }
+.barra-agenda .button { -fx-padding: 5px 12px; }
+.barra-agenda .button.flecha { -fx-padding: 2px 4px; }
 .rango { -fx-fill: -sayab-primario; }
 .button.flecha, .button.dia, .button.renglon {
     -fx-background-color: transparent;

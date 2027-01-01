@@ -19,6 +19,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
@@ -121,7 +122,7 @@ public final class AgendaView {
             }
         });
 
-        FlowPane bar = new FlowPane(8, 8, week, day, previous, title, next,
+        FlowPane bar = new FlowPane(6, 8, week, day, previous, title, next,
                 Widgets.button("Hoy", () -> {
                     placeScroll = true;
                     model.today();
@@ -297,6 +298,7 @@ public final class AgendaView {
         String patient = shown.names().get(appointment.id());
         box.setAccessibleText(Formats.time(appointment.start()) + " " + patient + ", "
                 + Labels.status(appointment.status()));
+        Tooltip.install(box, new Tooltip(patient));
         // In a strip there is no room for the name: the state is written along it.
         if (width < NARROW) {
             box.getStyleClass().add("cita-estrecha");
@@ -308,16 +310,27 @@ public final class AgendaView {
             box.getChildren().add(new javafx.scene.Group(state));
             return box;
         }
-        Label text = new Label(Formats.time(appointment.start()) + " " + patient);
-        text.getStyleClass().add("texto-cita");
-        text.setEllipsisString("…");
-        text.setMinWidth(0);
-        text.setMaxWidth(Math.max(20, width - 12));
+        String time = Formats.time(appointment.start());
+        // In a week the columns are narrow: the time on one line and the name on the next.
+        Label first = line(model.weekly.get() ? time : time + " " + patient, width);
         if (appointment.status() == Appointments.Status.MISSED) {
-            text.setGraphic(Widgets.missedIcon());
+            first.setGraphic(Widgets.missedIcon());
         }
-        box.getChildren().add(text);
+        box.getChildren().add(first);
+        if (model.weekly.get()) {
+            box.getChildren().add(line(patient, width));
+        }
         return box;
+    }
+
+    // One line of a block: cut with an ellipsis, never wrapped.
+    private static Label line(String text, double width) {
+        Label line = new Label(text);
+        line.getStyleClass().add("texto-cita");
+        line.setEllipsisString("…");
+        line.setMinWidth(0);
+        line.setMaxWidth(Math.max(20, width - 8));
+        return line;
     }
 
     private void place(VBox box, double x, double y, double width, double height, long id) {
