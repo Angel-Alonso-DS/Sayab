@@ -135,7 +135,7 @@ public final class PatientViews {
         HBox kind = Widgets.row(all, minimum);
         kind.setVisible(!model.completing());
         kind.setManaged(!model.completing());
-        return Widgets.scroll(Widgets.card(kind, grid,
+        return Widgets.scroll(Widgets.column(kind, grid,
                 Widgets.bound(model.error, "error"),
                 Widgets.row(Widgets.button("Cancelar", cancel),
                         Widgets.primary("Guardar", model::save, busy))));
@@ -197,7 +197,7 @@ public final class PatientViews {
         model.pendingAppointments.addListener((ListChangeListener<String>) c -> fill.run());
         model.openNotes.addListener((ListChangeListener<String>) c -> fill.run());
         fill.run();
-        return Widgets.scroll(Widgets.card(Widgets.bound(model.error, "error"), body));
+        return Widgets.scroll(Widgets.column(Widgets.bound(model.error, "error"), body));
     }
 
     private static void confirmArchive(PatientRecordModel model, Overlay overlay) {

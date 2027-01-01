@@ -47,6 +47,6 @@ public final class Overlay {
                 choice.action().run();
             }));
         }
-        show(520, Widgets.label(title, "subtitulo"), Widgets.label(text), buttons);
+        show(520, Widgets.label(title, "titulo-dialogo"), Widgets.label(text), buttons);
     }
 }

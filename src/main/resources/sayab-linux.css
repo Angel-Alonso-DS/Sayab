@@ -1,2 +1,6 @@
-/* JavaFX cannot draw bold with the variable fonts that NixOS uses by default. */
-.root { -fx-font-family: "DejaVu Sans"; }
+/*
+ * Only while the static files of the design are not bundled: JavaFX cannot draw bold with the
+ * variable fonts that NixOS uses by default.
+ */
+.root, .marca, .titulo, .titulo-dialogo, .subtitulo { -fx-font-family: "DejaVu Sans"; }
+.subtitulo { -fx-font-weight: bold; }

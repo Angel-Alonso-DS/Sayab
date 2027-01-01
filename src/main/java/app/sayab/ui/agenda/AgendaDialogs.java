@@ -77,15 +77,15 @@ public final class AgendaDialogs {
                                 + String.join("; ", model.duplicates) + ".",
                         new Overlay.Choice("Revisar", () -> {
                             model.review();
-                            overlay.show(560, Widgets.label("Agendar cita", "titulo"), content);
+                            overlay.show(560, Widgets.label("Agendar cita", "titulo-dialogo"), content);
                         }),
                         new Overlay.Choice("Registrar de todos modos", () -> {
-                            overlay.show(560, Widgets.label("Agendar cita", "titulo"), content);
+                            overlay.show(560, Widgets.label("Agendar cita", "titulo-dialogo"), content);
                             model.saveDespiteDuplicates();
                         }));
             }
         });
-        overlay.show(560, Widgets.label("Agendar cita", "titulo"), content);
+        overlay.show(560, Widgets.label("Agendar cita", "titulo-dialogo"), content);
     }
 
     public static void detail(DetailModel model, Overlay overlay, ObservableBooleanValue busy,
@@ -97,7 +97,7 @@ public final class AgendaDialogs {
                 return;
             }
             body.getChildren().setAll(
-                    Widgets.label(model.name.get(), "titulo"),
+                    Widgets.label(model.name.get(), "titulo-dialogo"),
                     Widgets.label("Teléfono: " + model.phone.get()),
                     Widgets.label(Formats.date(appointment.start().toLocalDate()) + " · "
                             + Formats.time(appointment.start()) + " a "

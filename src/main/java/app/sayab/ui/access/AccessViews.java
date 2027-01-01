@@ -139,7 +139,7 @@ public final class AccessViews {
             } else {
                 PasswordField password = Widgets.secret(model.password);
                 body.getChildren().setAll(
-                        Widgets.label("Sayab", "titulo"),
+                        Widgets.label("Iniciar sesión", "titulo"),
                         Widgets.titled("Usuario", Widgets.field(model.username)),
                         Widgets.titled("Contraseña", password),
                         Widgets.row(Widgets.primary("Entrar", model::login, busy),

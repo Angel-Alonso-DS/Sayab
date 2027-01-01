@@ -17,7 +17,7 @@ public final class Theme {
 
     public static void style(Scene scene) {
         scene.getStylesheets().add(stylesheet("/sayab.css"));
-        if (System.getProperty("os.name").startsWith("Linux")) {
+        if (!Fonts.load() && System.getProperty("os.name").startsWith("Linux")) {
             scene.getStylesheets().add(stylesheet("/sayab-linux.css"));
         }
     }

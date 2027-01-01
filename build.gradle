@@ -69,7 +69,7 @@ tasks.register('screenshots', JavaExec) {
     group = 'verification'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'app.sayab.ui.Screenshots'
-    args 'docs/hitos/capturas-p6'
+    args 'docs/hitos/capturas-p6b'
     jvmArgs nativeCacheArgs + headlessArgs
     environment 'XDG_CACHE_HOME', "${layout.buildDirectory.get().asFile}/cache"
     doFirst { sqliteTmp.get().asFile.mkdirs() }

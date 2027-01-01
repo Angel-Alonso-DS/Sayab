@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** P6-12 and P6-13: the colours of the style sheet and the smallest window. */
+/** P6-12, P6-13 and P6b-02: the colours of the style sheet and the smallest window. */
 class StyleTest {
 
     private static final Map<String, String> VARIABLES = new HashMap<>();
@@ -45,24 +45,51 @@ class StyleTest {
         return total;
     }
 
+    private static double contrast(String one, String other) {
+        double first = luminance(one);
+        double second = luminance(other);
+        return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    }
+
     private static void readable(String text, String background) {
-        double one = luminance(text);
-        double other = luminance(background);
-        double ratio = (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+        double ratio = contrast(text, background);
         assertTrue(ratio >= 4.5, text + " on " + background + ": " + ratio);
     }
 
     @Test
-    void p612TheTextOfTheStatesAndOfTheInterfaceIsReadable() {
+    void p6b02EveryPairOfTextAndBackgroundIsReadable() {
+        // Plain text lies on the ivory, on a hovered row and on the column of today.
+        for (String text : new String[] {"texto", "texto-secundario", "primario", "acento",
+            "error", "estado-pendiente", "estado-realizada", "estado-cancelada",
+            "estado-ausente"}) {
+            for (String background : new String[] {"fondo", "fila-hover", "columna-hoy"}) {
+                readable(text, background);
+            }
+        }
+        readable("placeholder", "fondo");
+        readable("fondo", "primario");
+        readable("sobre-color", "acento");
+        readable("sobre-color", "error");
         for (String state : new String[] {"pendiente", "realizada", "cancelada", "ausente"}) {
             readable("cita-" + state + "-texto", "cita-" + state + "-fondo");
-            readable("estado-" + state, "fondo");
-            readable("estado-" + state, "superficie");
         }
-        readable("texto", "fondo");
-        readable("texto-secundario", "fondo");
-        readable("primario", "fondo");
-        readable("primario-texto", "primario");
+    }
+
+    @Test
+    void p6b02TheBorderOfAFieldCanBeSeen() {
+        assertTrue(contrast("borde-campo", "fondo") >= 3);
+    }
+
+    // Inactive controls are exempt from the 4.5 of WCAG; the design gives them 3.2 (§3).
+    @Test
+    void p6b02WhatIsNotAvailableYetCanStillBeRead() {
+        assertTrue(contrast("desactivado", "fondo") >= 3);
+    }
+
+    @Test
+    void p6b02NoColourEscapesTheMeasuredVariables() {
+        String rules = css.substring(css.indexOf("\n}", css.indexOf(".root {")));
+        assertTrue(!Pattern.compile("#[0-9A-Fa-f]{3,8}\\b").matcher(rules).find());
     }
 
     @Test

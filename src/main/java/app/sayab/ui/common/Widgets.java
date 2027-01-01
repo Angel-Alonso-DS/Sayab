@@ -105,7 +105,8 @@ public final class Widgets {
 
     /** A card in the middle of the window, for the screens without a menu. */
     public static Node centered(double width, Node... children) {
-        VBox card = card(children);
+        VBox card = card(label("Sayab", "marca"));
+        card.getChildren().addAll(children);
         card.setMaxWidth(width);
         card.setMaxHeight(VBox.USE_PREF_SIZE);
         VBox around = new VBox(card);

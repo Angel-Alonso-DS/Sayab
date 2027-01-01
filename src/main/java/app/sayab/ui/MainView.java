@@ -7,6 +7,7 @@ import app.sayab.ui.agenda.AgendaModel;
 import app.sayab.ui.agenda.AgendaView;
 import app.sayab.ui.agenda.DetailModel;
 import app.sayab.ui.agenda.ScheduleModel;
+import app.sayab.ui.common.Icons;
 import app.sayab.ui.common.Overlay;
 import app.sayab.ui.common.Widgets;
 import app.sayab.ui.home.HomeModel;
@@ -20,6 +21,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -34,7 +36,7 @@ public final class MainView {
     private final SessionController controller;
     private final Overlay overlay = new Overlay();
     private final Label title = Widgets.label("", "titulo");
-    private final Label doctor = Widgets.label("", "secundario");
+    private final Label doctor = Widgets.label("", "titulo");
     private final StackPane content = new StackPane();
     private final Button home;
     private final Button patients;
@@ -51,18 +53,21 @@ public final class MainView {
         this.controller = controller;
         this.list = new PatientsModel(context);
         this.week = new AgendaModel(context);
-        home = Widgets.button("Inicio", () -> leave(this::showHome));
-        patients = Widgets.button("Pacientes", () -> leave(this::showPatients));
-        agenda = Widgets.button("Agenda", () -> leave(this::showAgenda));
-        Button profile = Widgets.button("Perfil (Próximamente)", () -> { });
-        Button settings = Widgets.button("Configuración (Próximamente)", () -> { });
-        profile.setDisable(true);
-        settings.setDisable(true);
-        Region space = new Region();
-        VBox.setVgrow(space, Priority.ALWAYS);
-        VBox menu = new VBox(6, Widgets.label("Sayab", "marca"), home, patients, agenda, space,
-                profile, settings,
-                Widgets.button("Cerrar sesión", controller::requestLogout));
+        home = entry("Inicio", Icons.HOME, () -> leave(this::showHome));
+        patients = entry("Pacientes", Icons.PATIENTS, () -> leave(this::showPatients));
+        agenda = entry("Agenda", Icons.AGENDA, () -> leave(this::showAgenda));
+        Region above = new Region();
+        Region between = new Region();
+        between.setMinHeight(48);
+        Region below = new Region();
+        VBox.setVgrow(above, Priority.ALWAYS);
+        VBox.setVgrow(below, Priority.ALWAYS);
+        // The brand sits in the upper half, as in the design.
+        below.prefHeightProperty().bind(above.heightProperty());
+        VBox menu = new VBox(6, above, Widgets.label("Sayab", "marca"), home, patients, agenda,
+                between, later("Perfil", Icons.PROFILE),
+                later("Configuración", Icons.SETTINGS),
+                entry("Cerrar sesión", Icons.LOGOUT, controller::requestLogout), below);
         menu.getStyleClass().add("menu");
         menu.setMinWidth(Region.USE_PREF_SIZE);
 
@@ -81,9 +86,12 @@ public final class MainView {
         banner.visibleProperty().bind(notice.visibleProperty());
         banner.managedProperty().bind(notice.visibleProperty());
 
-        VBox center = new VBox(8, header, banner, content);
+        content.getStyleClass().add("contenedor");
         VBox.setVgrow(content, Priority.ALWAYS);
-        content.getStyleClass().add("contenido");
+        VBox framed = new VBox(8, banner, content);
+        framed.getStyleClass().add("marco");
+        VBox.setVgrow(framed, Priority.ALWAYS);
+        VBox center = new VBox(header, framed);
         BorderPane frame = new BorderPane(center);
         frame.setLeft(menu);
         frame.disableProperty().bind(overlay.node().visibleProperty());
@@ -98,6 +106,21 @@ public final class MainView {
             }
         });
         showHome();
+    }
+
+    private static Button entry(String text, String icon, Runnable action) {
+        Button button = Widgets.button(text, action);
+        button.setGraphic(Icons.of(icon, 20));
+        return button;
+    }
+
+    // Not there yet. A disabled button gets no events, so what it says hangs on its holder.
+    private static Node later(String text, String icon) {
+        Button button = entry(text, icon, () -> { });
+        button.setDisable(true);
+        VBox holder = new VBox(button);
+        Tooltip.install(holder, new Tooltip("Disponible en una próxima versión"));
+        return holder;
     }
 
     Node node() {
