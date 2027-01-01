@@ -1,14 +1,13 @@
 # P6b — Informe
 
-Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-PLAN.md` (aprobado por adelantado, D-041). **Estado: implementado y con pruebas en verde en Linux, Sin ejecutar en Windows.** Sin push, dependencias nuevas, cambios de esquema ni red. Incluye el seguimiento D-042 (§2).
+Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-PLAN.md` (aprobado por adelantado, D-041). **Estado: implementado y con pruebas en verde en Linux, Sin ejecutar en Windows.** Sin push, dependencias nuevas, cambios de esquema ni red. Incluye el seguimiento D-042 y las correcciones de la auditoría (§2).
 
 ## 1. Pendiente
 
-### Decisiones para confirmar
+### Decisiones aceptadas en la auditoría
 
-1. **Contraste de las entradas desactivadas.** El diseño fija `#8A8C94` (3.2:1) y P6b-02 pide 4.5:1 a todos los textos. Apliqué el diseño (WCAG exime los controles inactivos) y la prueba les exige 3:1.
-2. **«Citas de hoy»** no cuenta las canceladas (la tabla sí las muestra). **«Últimos pacientes»** usa el alta o la última cita ya ocurrida y no cancelada, y excluye archivados.
-3. **`CLAUDE.md` y `GUIA_VISUAL.md`** siguen señalando P6 y la tipografía anterior; no los cambié porque el hito no lo pide.
+1. Las entradas desactivadas quedan en `#8A8C94`, con contraste 3:1.
+2. «Citas de hoy» no cuenta las canceladas; «Últimos pacientes» usa el alta o la última cita ocurrida y no cancelada, y excluye archivados.
 
 ### Sin verificar
 
@@ -19,8 +18,9 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 ### Observado y no cambiado
 
 - En la vista Semana caben unos 9 caracteres del nombre; el nombre completo está en el tooltip, que ninguna captura muestra.
+- En «Agendar cita», «Nombre» y «Teléfono» siguen marcados como «(obligatorio)»: la corrección nombra solo el alta.
+- En el alta, los apellidos conservan «(al menos uno)»: no son obligatorios los dos.
 - A 1200 px de ancho, «+ Agendar cita» de la Agenda baja a una segunda línea; **se acepta**. Con las fuentes del diseño, en Linux cabe en una sola a 1200×640 (revisión propia, sin captura en el repositorio); en Windows está sin comprobar.
-- La pantalla de **bloqueo** sigue mostrando el mensaje fijo de espera: la corrección 6 nombra solo «Entrar» y «Recuperar el acceso».
 
 ## 2. Hecho
 
@@ -42,6 +42,18 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 - Excepción: el enlace «+ Agendar cita» de las tablas no lleva ese relleno, para quedar alineado con el texto de su fila.
 
 **Origen de los recursos:** [`docs/ORIGEN.md`](../ORIGEN.md) (copia del `ORIGEN.md` del kit). Fuentes: google/fonts, instancias estáticas generadas con fontTools a partir de las variables, OFL 1.1. Íconos: Material Symbols Rounded, relleno, de google/material-design-icons, Apache 2.0.
+
+**Correcciones de la auditoría**
+
+| Corrección | Prueba o captura |
+|---|---|
+| La Agenda abre en la primera cita (o en la hora actual, si es antes) con 20 px de margen, sin bloques cortados arriba | `AgendaLayoutTest.itLeavesAMargin…`, `p6bTheAgendaOpens…`, capturas `09` y `09b` |
+| La cancelada en franja lateral no lleva texto; tooltip «Cancelada: hora, nombre» | `p6bACancelledStrip…`, captura `09` |
+| Detalle en tres grupos, «Cancelar cita» en color de error y «Cerrar» terciario abajo a la derecha | Captura `10` |
+| Tablas, listas y campos a 15 px; etiquetas y ayudas a 13 px; nada cortado a 1280×672 ni 1200×640 | `p6bNothingIsCut…` (fuera de los bloques de la agenda, que se recortan con «…» a propósito) |
+| Alta: «(opcional)» solo en CURP, correo y dirección, nota de obligatorios y resumen de errores arriba, a la vista | Captura `07b` |
+| Bloqueo: cuenta atrás en vivo y «Desbloquear» desactivado | `p6bTheLockScreen…`, captura `12c` |
+| `CLAUDE.md`, `GUIA_VISUAL.md` y el tamaño de 15 px en `DISENO_VISUAL.md` | — |
 
 ## 3. Criterios
 
@@ -74,7 +86,7 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew clean check screenshots     BUILD SUCCESSFUL
-256 pruebas, 0 fallas, 0 omitidas
+261 pruebas, 0 fallas, 0 omitidas
 ```
 
 ## 5. Capturas
@@ -110,6 +122,6 @@ Con el artefacto del prototipo y **solo datos ficticios**. Además de la lista d
 3. Guarde un alta vacía: cada campo que falta se marca en rojo.
 4. En un detalle de cita y en un aviso, pruebe Esc y un clic fuera. En «Agendar cita», escriba algo antes: debe preguntar. En «Archivar», ni Esc ni el clic fuera deben cerrar.
 5. Recorra una pantalla solo con Tab: el foco se ve en todo.
-6. En la Agenda, use el minicalendario, la búsqueda y «Ver esta semana». Pase el ratón sobre una cita: debe verse el nombre completo.
+6. En la Agenda, use el minicalendario, la búsqueda y «Ver esta semana». Pase el ratón sobre una cita: debe verse el nombre completo; sobre la franja de una cancelada, «Cancelada: hora, nombre». Equivoque la contraseña en el bloqueo hasta que pida esperar: el botón se apaga y la cuenta baja.
 7. Active «reducir movimiento» en Windows: los diálogos aparecen sin fundido.
 8. Lo que faltó en P6: bloqueo a los 10 minutos, cierre con la X y escala de 150 %.

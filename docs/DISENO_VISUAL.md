@@ -58,7 +58,8 @@ Ambas tienen licencia OFL y se empaquetan como archivos **estáticos**, porque J
 | Título de tarjeta o diálogo | Nunito | 700 | 18 | «Agendar cita» |
 | Título de sección | Baloo 2 | 500 | 16 | «Agenda de hoy», «Citas de hoy» |
 | Menú y botones | Baloo 2 | 700 | 14 | «Pacientes», «+ Agendar cita» |
-| Cuerpo y tablas | Baloo 2 | 400 | 14 | Nombres, teléfonos, horas |
+| Cuerpo | Baloo 2 | 400 | 14 | Texto corrido, avisos |
+| Tablas, listas y campos | Baloo 2 | 400 | 15 | Nombres, teléfonos, horas |
 | Etiquetas de campo y ayuda | Baloo 2 | 400 | 13 | «Fecha de nacimiento» |
 
 - **Interlineado:** 1.35 en el cuerpo.

@@ -11,7 +11,7 @@ Sayab es una aplicación de escritorio para el consultorio de **una sola médica
 - `docs/RECOMENDACION_STACK.md`: motivo del stack y criterios de la prueba de concepto. La prueba de concepto (P0) está en la rama `poc-javafx`, que es solo referencia.
 - El diseño, el alcance y las decisiones se aprueban en la conversación de orquestación (fuera de este repositorio). Aquí solo se implementa lo aprobado.
 - Referencias visuales locales (no se publican, ver `.gitignore`): `.local/referencias/diseno_oficial*.png`. Sus nombres y datos son de ejemplo; en Sayab el producto se llama «Sayab».
-- Hito en curso: `docs/hitos/P6-INTERFAZ-BASE.md`. La estructura de la interfaz está en `docs/DISENO_INTERFAZ.md`.
+- Hito en curso: `docs/hitos/P6B-ALINEACION-VISUAL.md`. La estructura de la interfaz está en `docs/DISENO_INTERFAZ.md`; el detalle visual de P6b, en `docs/DISENO_VISUAL.md`.
 - Alcance (U-A aprobada): una usuaria, un equipo. Sin multiusuario, roles avanzados, servidor ni sincronización.
 
 ## Restricciones del usuario (obligatorias)
@@ -42,4 +42,4 @@ Sayab es una aplicación de escritorio para el consultorio de **una sola médica
 ## Stack
 
 Java 25 · JavaFX · AtlantaFX · `io.github.willena:sqlite-jdbc` (SQLite cifrado) · JUnit 5 · Gradle con **un solo módulo** · `flake.nix` con devShell · pruebas en GitHub Actions (`windows-latest`).
-**Interfaz (D-031):** JavaFX, con un componente de agenda propio en lugar de CalendarFX. Desde P6: `org.openjfx:javafx-base`, `javafx-graphics` y `javafx-controls` 27.0.1.1, y `io.github.mkpaz:atlantafx-base` 3.0.0; `javafx-swing` 27.0.1.1 solo en pruebas, para las capturas. Las vistas se escriben en Java (sin FXML) y ningún acceso a la base o al disco ocurre en el hilo de interfaz. `./gradlew run` abre la aplicación con datos en `build/dev-data`; `./gradlew screenshots` genera las capturas; `-Pprototype=true` compila el prototipo (datos aparte y franja de aviso).
+**Interfaz (D-031):** JavaFX, con un componente de agenda propio en lugar de CalendarFX. Desde P6: `org.openjfx:javafx-base`, `javafx-graphics` y `javafx-controls` 27.0.1.1, y `io.github.mkpaz:atlantafx-base` 3.0.0; `javafx-swing` 27.0.1.1 solo en pruebas, para las capturas. Tipografía: **Nunito** en títulos y marca, **Baloo 2** en lo demás, empaquetadas como archivos estáticos (`docs/ORIGEN.md`). Las vistas se escriben en Java (sin FXML) y ningún acceso a la base o al disco ocurre en el hilo de interfaz. `./gradlew run` abre la aplicación con datos en `build/dev-data`; `./gradlew screenshots` genera las capturas; `-Pprototype=true` compila el prototipo (datos aparte y franja de aviso).
