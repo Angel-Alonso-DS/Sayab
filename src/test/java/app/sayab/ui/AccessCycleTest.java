@@ -3,6 +3,7 @@ package app.sayab.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,7 +93,7 @@ class AccessCycleTest extends ModelTestBase {
         model.password.set("corta");
         assertTrue(model.passwordHint.get().contains("10"));
         model.password.set(PASSWORD);
-        assertEquals("La contraseña sirve.", model.passwordHint.get());
+        assertEquals("La contraseña cumple los requisitos.", model.passwordHint.get());
     }
 
     @Test
@@ -162,6 +163,8 @@ class AccessCycleTest extends ModelTestBase {
             settle();
         }
         String first = model.waiting.get();
+        // While it lasts, only the wait is said.
+        assertNull(model.error.get());
         assertFalse(first.isEmpty());
         clock.advance(Duration.ofSeconds(1));
         model.tick();

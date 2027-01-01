@@ -17,6 +17,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
@@ -117,10 +118,14 @@ public final class Shell {
         scene.addEventFilter(MouseEvent.MOUSE_MOVED, this::activity);
         scene.addEventFilter(MouseEvent.MOUSE_DRAGGED, this::activity);
         scene.addEventFilter(ScrollEvent.ANY, this::activity);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, this::escape);
         Timeline second = new Timeline(new KeyFrame(Duration.seconds(1), event -> {
             controller.tick();
             if (login != null) {
                 login.tick();
+            }
+            if (main != null && controller.state() == SessionController.State.OPEN) {
+                main.tick();
             }
         }));
         second.setCycleCount(Animation.INDEFINITE);
@@ -139,6 +144,21 @@ public final class Shell {
         controller.activity();
         // What would have gone to the record just locked goes nowhere.
         if (!wasLocked && controller.state() == SessionController.State.LOCKED) {
+            event.consume();
+        }
+    }
+
+    // Esc closes the dialog in sight, whatever has the focus.
+    private void escape(KeyEvent event) {
+        if (event.getCode() != KeyCode.ESCAPE) {
+            return;
+        }
+        if (global.node().isVisible()) {
+            global.dismiss();
+            event.consume();
+        } else if (main != null && controller.state() == SessionController.State.OPEN
+                && main.overlay().node().isVisible()) {
+            main.overlay().dismiss();
             event.consume();
         }
     }

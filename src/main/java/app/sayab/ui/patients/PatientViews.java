@@ -5,6 +5,7 @@ import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
 import app.sayab.ui.common.Widgets;
+import app.sayab.ui.patients.PatientFormModel.Field;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -102,17 +103,26 @@ public final class PatientViews {
         minimum.setOnAction(e -> model.complete.set(false));
 
         GridPane grid = new GridPane(16, 12);
-        add(grid, 0, "Nombre(s)", Widgets.field(model.givenNames));
-        add(grid, 1, "Teléfono", Widgets.field(model.phone));
+        var invalid = model.invalid;
+        add(grid, 0, Widgets.checked("Nombre(s) (obligatorio)",
+                Widgets.field(model.givenNames), invalid, Field.GIVEN_NAMES, "Falta este dato."));
+        add(grid, 1, Widgets.checked("Teléfono (obligatorio)", Widgets.field(model.phone),
+                invalid, Field.PHONE, "Falta este dato."));
         VBox[] optional = {
-            Widgets.titled("Apellido paterno", Widgets.field(model.paternalSurname)),
-            Widgets.titled("Apellido materno", Widgets.field(model.maternalSurname)),
-            Widgets.titled("Sexo", Widgets.choice(List.of(Patients.Sex.values()), model.sex,
-                    Labels::sex)),
-            Widgets.titled("Fecha de nacimiento", Widgets.date(model.birthDate)),
-            Widgets.titled("Tipo de sangre", Widgets.choice(
+            Widgets.checked("Apellido paterno (al menos uno)",
+                    Widgets.field(model.paternalSurname), invalid, Field.SURNAME,
+                    "Escriba al menos un apellido."),
+            Widgets.checked("Apellido materno (al menos uno)",
+                    Widgets.field(model.maternalSurname), invalid, Field.SURNAME,
+                    "Escriba al menos un apellido."),
+            Widgets.checked("Sexo (obligatorio)", Widgets.choice(
+                    List.of(Patients.Sex.values()), model.sex, Labels::sex),
+                    invalid, Field.SEX, "Falta este dato."),
+            Widgets.checked("Fecha de nacimiento (obligatorio)", Widgets.date(model.birth),
+                    invalid, Field.BIRTH_DATE, "Escriba una fecha como dd/mm/aaaa."),
+            Widgets.checked("Tipo de sangre (obligatorio)", Widgets.choice(
                     List.of(Patients.BloodGroup.values()), model.bloodGroup,
-                    Labels::bloodGroup)),
+                    Labels::bloodGroup), invalid, Field.BLOOD_GROUP, "Falta este dato."),
             Widgets.titled("CURP (opcional)", Widgets.field(model.curp)),
             Widgets.titled("Correo (opcional)", Widgets.field(model.email)),
             Widgets.titled("Dirección (opcional)", Widgets.field(model.address))};
@@ -138,11 +148,10 @@ public final class PatientViews {
         return Widgets.scroll(Widgets.column(kind, grid,
                 Widgets.bound(model.error, "error"),
                 Widgets.row(Widgets.button("Cancelar", cancel),
-                        Widgets.primary("Guardar", model::save, busy))));
+                        Widgets.primary("Guardar paciente", model::save, busy))));
     }
 
-    private static void add(GridPane grid, int column, String title, TextField field) {
-        VBox box = Widgets.titled(title, field);
+    private static void add(GridPane grid, int column, VBox box) {
         box.setPrefWidth(360);
         grid.add(box, column, 0);
     }

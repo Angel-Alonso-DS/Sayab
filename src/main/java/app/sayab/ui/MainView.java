@@ -47,6 +47,8 @@ public final class MainView {
     /** The unsaved work of the page, to give back when a dialog closes. */
     private Unsaved pageWork;
     private Runnable reload = () -> { };
+    /** What the page in sight does as time goes by. */
+    private Runnable clock = () -> { };
 
     MainView(AppContext context, SessionController controller) {
         this.context = context;
@@ -123,6 +125,10 @@ public final class MainView {
         return holder;
     }
 
+    void tick() {
+        clock.run();
+    }
+
     Node node() {
         return root;
     }
@@ -149,6 +155,7 @@ public final class MainView {
         }
         active.getStyleClass().add("activo");
         content.getChildren().setAll(node);
+        clock = () -> { };
         work(null);
         pageWork = null;
         reload = () -> { };
@@ -197,7 +204,9 @@ public final class MainView {
     }
 
     public void showAgenda() {
-        page("Agenda", agenda, new AgendaView(week, this::showSchedule, this::showDetail).node());
+        AgendaView view = new AgendaView(week, this::showSchedule, this::showDetail);
+        page("Agenda", agenda, view.node());
+        clock = view::tick;
         reload = week::load;
         week.load();
     }

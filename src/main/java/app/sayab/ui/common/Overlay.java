@@ -1,12 +1,19 @@
 package app.sayab.ui.common;
 
+import javafx.animation.FadeTransition;
+import javafx.application.Platform;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 /**
  * Dialogs inside the window. A separate window would stay in sight when the screen locks.
+ *
+ * <p>Esc and a click outside close a notice; what they do to a form is up to it, and a
+ * confirmation ignores them (design §6).
  */
 public final class Overlay {
 
@@ -14,39 +21,86 @@ public final class Overlay {
     public record Choice(String text, Runnable action) {
     }
 
+    /** The answer that changes nothing: it stands out. */
+    private static final String BACK = "Volver";
+
     private final StackPane layer = new StackPane();
+    private final FadeTransition fade = new FadeTransition(Duration.millis(120), layer);
+    private Runnable dismissal;
 
     public Overlay() {
         layer.getStyleClass().add("velo");
         layer.setVisible(false);
+        layer.setOnMouseClicked(event -> {
+            if (event.getTarget() == layer && event.isStillSincePress()) {
+                dismiss();
+            }
+        });
+        fade.setFromValue(0);
+        fade.setToValue(1);
     }
 
     public Node node() {
         return layer;
     }
 
-    public void show(double width, Node... content) {
+    /** With a null {@code dismiss} only its own buttons close it. */
+    public void show(double width, Runnable dismiss, Node... content) {
         VBox card = Widgets.card(content);
         card.setMaxWidth(width);
         card.setMaxHeight(VBox.USE_PREF_SIZE);
+        dismissal = dismiss;
         layer.getChildren().setAll(card);
-        layer.setVisible(true);
+        if (!layer.isVisible()) {
+            layer.setVisible(true);
+            if (!Platform.getPreferences().isReducedMotion()) {
+                fade.playFromStart();
+            }
+        }
+    }
+
+    /** What Esc and a click outside do. */
+    public void dismiss() {
+        if (layer.isVisible() && dismissal != null) {
+            dismissal.run();
+        }
     }
 
     public void close() {
+        fade.stop();
+        layer.setOpacity(1);
+        dismissal = null;
         layer.getChildren().clear();
         layer.setVisible(false);
     }
 
-    /** A question; choosing any answer closes it and then runs its action. */
+    /**
+     * A question; choosing any answer closes it and then runs its action. With a single answer
+     * it is a notice.
+     */
     public void ask(String title, String text, Choice... choices) {
         HBox buttons = Widgets.row();
+        buttons.setAlignment(Pos.CENTER_RIGHT);
         for (Choice choice : choices) {
-            buttons.getChildren().add(Widgets.button(choice.text(), () -> {
+            var button = Widgets.button(choice.text(), () -> {
                 close();
                 choice.action().run();
-            }));
+            });
+            if (choices.length == 1 || BACK.equals(choice.text())) {
+                button.getStyleClass().add("primario");
+            }
+            buttons.getChildren().add(button);
         }
-        show(520, Widgets.label(title, "titulo-dialogo"), Widgets.label(text), buttons);
+        Runnable notice = choices.length > 1 ? null : () -> {
+            close();
+            choices[0].action().run();
+        };
+        show(520, notice, Widgets.label(title, "titulo-dialogo"), Widgets.label(text), buttons);
+    }
+
+    /** Before losing what was typed in a dialog. */
+    public void askToDiscard(Runnable keep, Runnable discard) {
+        ask("¿Descartar los cambios?", "Lo que escribió no se ha guardado.",
+                new Choice(BACK, keep), new Choice("Descartar", discard));
     }
 }

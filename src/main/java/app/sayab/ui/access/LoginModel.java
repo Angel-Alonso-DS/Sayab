@@ -57,6 +57,8 @@ public final class LoginModel {
                 : Duration.between(context.clock().instant(), waitUntil);
         if (left.isPositive()) {
             long seconds = left.plusMillis(999).toSeconds();
+            // Only the wait is said while it lasts.
+            error.set(null);
             waiting.set("Demasiados intentos. Espere " + seconds + " s.");
         } else {
             waiting.set("");

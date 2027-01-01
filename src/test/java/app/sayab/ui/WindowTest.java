@@ -118,6 +118,81 @@ class WindowTest {
         assertFalse(ui.draggable("rejilla"));
     }
 
+    // The date is typed and the button fired with the focus still in the field.
+    @Test
+    void p6b08ADateTypedInItsBoxIsTakenWhenSaving() {
+        install();
+        ui.click("Pacientes");
+        ui.click("Registrar paciente");
+        ui.type(0, "Paciente");
+        ui.type(1, "555-000-0007");
+        ui.type(2, "Escrita");
+        ui.type(4, "5/3/1980");
+        ui.click("Guardar paciente");
+
+        assertTrue(ui.text().contains("Falta: sexo, tipo de sangre."), ui.text());
+        assertTrue(ui.text().contains("05/03/1980"), ui.text());
+    }
+
+    @Test
+    void p6b07EscAndAClickOutsideCloseNoticesButNotConfirmations() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+
+        ui.clickOn("cita", 0, 5, 5);
+        assertEquals(1, ui.count("tarjeta"));
+        ui.escape();
+        assertEquals(0, ui.count("tarjeta"));
+        ui.clickOn("cita", 0, 5, 5);
+        ui.clickOutside();
+        assertEquals(0, ui.count("tarjeta"));
+
+        long patient = ui.patientId("Ejemplo");
+        ui.run(() -> ui.shell.main().showRecord(patient));
+        ui.click("Archivar");
+        ui.escape();
+        ui.clickOutside();
+        assertTrue(ui.text().contains("Archivar paciente"));
+        ui.click("Volver");
+        assertFalse(ui.text().contains("Archivar paciente"));
+    }
+
+    @Test
+    void p6b07AFormWithSomethingTypedAsksBeforeClosing() {
+        install();
+        ui.click("Agenda");
+        ui.click("Agendar cita");
+        ui.escape();
+        assertFalse(ui.text().contains("Agendar cita\nFecha"));
+        assertEquals(0, ui.count("tarjeta"));
+
+        ui.click("Agendar cita");
+        ui.choose("Paciente nuevo");
+        ui.run(() -> { });
+        ui.type(1, "Nombre A Medias");
+        ui.escape();
+        assertTrue(ui.text().contains("¿Descartar los cambios?"), ui.text());
+        ui.escape();
+        assertTrue(ui.text().contains("¿Descartar los cambios?"));
+        ui.click("Volver");
+        assertTrue(ui.text().contains("Nombre A Medias"));
+        ui.clickOutside();
+        ui.click("Descartar");
+        assertEquals(0, ui.count("tarjeta"));
+    }
+
+    @Test
+    void p6b06TodayAndTheTimeAreMarkedOnlyInTheCurrentWeek() {
+        install();
+        ui.click("Agenda");
+        assertEquals(1, ui.count("columna-hoy"));
+        assertEquals(1, ui.count("linea-ahora"));
+        ui.click("Siguiente ›");
+        assertEquals(0, ui.count("columna-hoy"));
+        assertEquals(0, ui.count("linea-ahora"));
+    }
+
     @Test
     void p613ASmallScreenIsWarnedAboutAndAPrototypeSaysSo() {
         assertFalse(ui.text().contains("Prototipo"));
@@ -145,7 +220,7 @@ class WindowTest {
         ui.click("Pacientes");
         assertTrue(ui.text().contains("555-000-0001"));
         ui.click("Registrar paciente");
-        ui.click("Guardar");
+        ui.click("Guardar paciente");
         ui.click("Cancelar");
         ui.run(() -> ui.shell.main().showRecord(patient));
         assertTrue(ui.text().contains("Calle Ficticia 1"));

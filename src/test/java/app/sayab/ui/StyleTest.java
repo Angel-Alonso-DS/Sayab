@@ -94,7 +94,7 @@ class StyleTest {
 
     @Test
     void p612CancelledIsStruckThrough() {
-        assertTrue(Pattern.compile("\\.cita-cancelada \\.texto-cita \\{[^}]*"
+        assertTrue(Pattern.compile("\\.cita-cancelada \\.texto-cita \\.text \\{[^}]*"
                 + "-fx-strikethrough: true").matcher(css).find());
         assertTrue(Pattern.compile("\\.estado-cancelada \\{[^}]*-fx-strikethrough: true")
                 .matcher(css).find());

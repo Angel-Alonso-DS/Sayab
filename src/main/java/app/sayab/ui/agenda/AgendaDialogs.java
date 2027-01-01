@@ -2,6 +2,7 @@ package app.sayab.ui.agenda;
 
 import app.sayab.clinic.Appointments;
 import app.sayab.clinic.Patients;
+import app.sayab.ui.agenda.ScheduleModel.Field;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
@@ -49,26 +50,43 @@ public final class AgendaDialogs {
                         model.selected.set(now);
                     }
                 });
+        var invalid = model.invalid;
         VBox search = Widgets.column(
-                Widgets.titled("Buscar por nombre o teléfono", Widgets.field(model.query)),
+                Widgets.checked("Buscar por nombre o teléfono", Widgets.field(model.query),
+                        invalid, Field.PATIENT, "Elija un paciente de la lista."),
                 matches,
                 Widgets.bound(model.selected.map(p -> "Elegido: " + Labels.name(p.data())),
                         "subtitulo"));
         VBox create = Widgets.column(
-                Widgets.titled("Nombre", Widgets.field(model.name)),
-                Widgets.titled("Teléfono", Widgets.field(model.phone)));
+                Widgets.checked("Nombre (obligatorio)", Widgets.field(model.name), invalid,
+                        Field.NAME, "Falta este dato."),
+                Widgets.checked("Teléfono (obligatorio)", Widgets.field(model.phone), invalid,
+                        Field.PHONE, "Falta este dato."));
         search.visibleProperty().bind(model.newPatient.not());
         search.managedProperty().bind(model.newPatient.not());
         create.visibleProperty().bind(model.newPatient);
         create.managedProperty().bind(model.newPatient);
         VBox form = Widgets.column(
-                Widgets.row(Widgets.titled("Fecha", Widgets.date(model.date)),
-                        Widgets.titled("Hora", Widgets.time(model.time))),
+                Widgets.row(Widgets.checked("Fecha", Widgets.date(model.day), invalid,
+                        Field.DATE, "Escriba una fecha como dd/mm/aaaa."),
+                        Widgets.checked("Hora", Widgets.time(model.time), invalid, Field.TIME,
+                                "Falta este dato.")),
                 Widgets.row(existing, fresh), search, create,
                 Widgets.bound(model.error, "error"),
                 Widgets.row(Widgets.button("Cancelar", close),
                         Widgets.primary("Agendar", model::save, busy)));
         Node content = Widgets.scroll(form);
+        // Esc and a click outside ask first if something was typed.
+        Runnable[] reopen = new Runnable[1];
+        Runnable dismiss = () -> {
+            if (model.dirty()) {
+                overlay.askToDiscard(reopen[0], close);
+            } else {
+                close.run();
+            }
+        };
+        reopen[0] = () -> overlay.show(560, dismiss,
+                Widgets.label("Agendar cita", "titulo-dialogo"), content);
         model.duplicates.addListener((ListChangeListener<String>) change -> {
             if (!model.duplicates.isEmpty()) {
                 // The question is shown in place of the form, which comes back afterwards.
@@ -77,20 +95,29 @@ public final class AgendaDialogs {
                                 + String.join("; ", model.duplicates) + ".",
                         new Overlay.Choice("Revisar", () -> {
                             model.review();
-                            overlay.show(560, Widgets.label("Agendar cita", "titulo-dialogo"), content);
+                            reopen[0].run();
                         }),
                         new Overlay.Choice("Registrar de todos modos", () -> {
-                            overlay.show(560, Widgets.label("Agendar cita", "titulo-dialogo"), content);
+                            reopen[0].run();
                             model.saveDespiteDuplicates();
                         }));
             }
         });
-        overlay.show(560, Widgets.label("Agendar cita", "titulo-dialogo"), content);
+        reopen[0].run();
     }
 
     public static void detail(DetailModel model, Overlay overlay, ObservableBooleanValue busy,
             Runnable close) {
         VBox body = new VBox(12);
+        Runnable[] reopen = new Runnable[1];
+        Runnable dismiss = () -> {
+            if (model.edited()) {
+                overlay.askToDiscard(reopen[0], close);
+            } else {
+                close.run();
+            }
+        };
+        reopen[0] = () -> overlay.show(620, dismiss, body);
         Runnable fill = () -> {
             Appointments.Appointment appointment = model.appointment.get();
             if (appointment == null) {
@@ -99,18 +126,18 @@ public final class AgendaDialogs {
             body.getChildren().setAll(
                     Widgets.label(model.name.get(), "titulo-dialogo"),
                     Widgets.label("Teléfono: " + model.phone.get()),
-                    Widgets.label(Formats.date(appointment.start().toLocalDate()) + " · "
+                    Widgets.label(Formats.date(appointment.start().toLocalDate()) + ", de "
                             + Formats.time(appointment.start()) + " a "
                             + Formats.time(appointment.end())),
                     Widgets.status(Labels.status(appointment.status()),
                             StatusStyle.text(appointment.status())));
             if (model.pending()) {
                 var reschedule = Widgets.button("Reprogramar", model::reschedule);
-                var cancel = Widgets.button("Cancelar cita", () -> confirm(overlay, body, close,
+                var cancel = Widgets.button("Cancelar cita", () -> confirm(overlay, reopen[0],
                         "Cancelar la cita", "El horario queda libre.", model::cancel));
-                var missed = Widgets.button("No se presentó", () -> confirm(overlay, body, close,
+                var missed = Widgets.button("No se presentó", () -> confirm(overlay, reopen[0],
                         "No se presentó", "Después no se puede cambiar.", model::markMissed));
-                var done = Widgets.button("Realizada", () -> confirm(overlay, body, close,
+                var done = Widgets.button("Realizada", () -> confirm(overlay, reopen[0],
                         "Marcar como realizada", "Después no se puede cambiar.",
                         model::markDone));
                 for (var button : new javafx.scene.control.Button[] {
@@ -118,7 +145,7 @@ public final class AgendaDialogs {
                     button.disableProperty().bind(busy);
                 }
                 body.getChildren().addAll(
-                        Widgets.row(Widgets.titled("Nueva fecha", Widgets.date(model.date)),
+                        Widgets.row(Widgets.titled("Nueva fecha", Widgets.date(model.day)),
                                 Widgets.titled("Nueva hora", Widgets.time(model.time)),
                                 reschedule),
                         Widgets.row(done, missed, cancel));
@@ -127,15 +154,15 @@ public final class AgendaDialogs {
                     Widgets.button("Cerrar", close));
         };
         model.appointment.addListener((observed, old, now) -> fill.run());
-        overlay.show(620, body);
+        reopen[0].run();
     }
 
-    private static void confirm(Overlay overlay, Node body, Runnable close, String title,
-            String text, Runnable action) {
+    private static void confirm(Overlay overlay, Runnable reopen, String title, String text,
+            Runnable action) {
         overlay.ask(title, text,
-                new Overlay.Choice("Volver", () -> overlay.show(620, body)),
+                new Overlay.Choice("Volver", reopen),
                 new Overlay.Choice("Confirmar", () -> {
-                    overlay.show(620, body);
+                    reopen.run();
                     action.run();
                 }));
     }

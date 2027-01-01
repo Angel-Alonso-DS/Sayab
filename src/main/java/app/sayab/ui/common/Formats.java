@@ -6,16 +6,20 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Locale;
 
-/** Dates as 25/DIC/2026 and times of 24 hours (design §6). */
+/** Dates as 25/12/2026 and times of 24 hours. */
 public final class Formats {
 
     public static final Locale LOCALE = Locale.of("es", "MX");
 
-    private static final List<String> MONTHS = List.of("ENE", "FEB", "MAR", "ABR", "MAY", "JUN",
-            "JUL", "AGO", "SEP", "OCT", "NOV", "DIC");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    // Day and month may be typed with one digit; 31/02 is refused, not moved.
+    private static final DateTimeFormatter TYPED =
+            DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final List<String> DAYS =
             List.of("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -24,8 +28,19 @@ public final class Formats {
     }
 
     public static String date(LocalDate date) {
-        return date == null ? "" : "%02d/%s/%04d".formatted(date.getDayOfMonth(),
-                MONTHS.get(date.getMonthValue() - 1), date.getYear());
+        return date == null ? "" : DATE.format(date);
+    }
+
+    /** Null if the text is not a date of the form día/mes/año. */
+    public static LocalDate parseDate(String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(text.strip(), TYPED);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     public static String date(Instant instant, ZoneId zone) {

@@ -6,6 +6,7 @@ import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Widgets;
 import java.io.File;
 import java.nio.file.Path;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
@@ -135,14 +136,16 @@ public final class AccessViews {
                         Widgets.titled("Repita la contraseña nueva",
                                 Widgets.secret(model.repeat)),
                         Widgets.row(Widgets.button("Atrás", model::back),
-                                Widgets.primary("Entrar", model::recover, busy)));
+                                Widgets.primary("Entrar", model::recover,
+                                        waitingOr(model, busy))));
             } else {
                 PasswordField password = Widgets.secret(model.password);
                 body.getChildren().setAll(
                         Widgets.label("Iniciar sesión", "titulo"),
                         Widgets.titled("Usuario", Widgets.field(model.username)),
                         Widgets.titled("Contraseña", password),
-                        Widgets.row(Widgets.primary("Entrar", model::login, busy),
+                        Widgets.row(Widgets.primary("Entrar", model::login,
+                                waitingOr(model, busy)),
                                 Widgets.button("¿Olvidó su contraseña?", model::forgot)));
                 password.sceneProperty().addListener((observed, old, now) -> {
                     if (now != null) {
@@ -156,6 +159,11 @@ public final class AccessViews {
         model.recovering.addListener((observed, old, now) -> show.run());
         show.run();
         return Widgets.centered(460, body);
+    }
+
+    private static ObservableBooleanValue waitingOr(LoginModel model,
+            ObservableBooleanValue busy) {
+        return Bindings.or(busy, model.waiting.isNotEmpty());
     }
 
     public static Node folder(FolderModel model, ObservableBooleanValue busy, Window window) {

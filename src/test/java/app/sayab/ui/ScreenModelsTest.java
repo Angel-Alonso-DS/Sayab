@@ -12,11 +12,13 @@ import app.sayab.ui.agenda.DetailModel;
 import app.sayab.ui.agenda.ScheduleModel;
 import app.sayab.ui.home.HomeModel;
 import app.sayab.ui.patients.PatientFormModel;
+import app.sayab.ui.patients.PatientFormModel.Field;
 import app.sayab.ui.patients.PatientRecordModel;
 import app.sayab.ui.patients.PatientsModel;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
@@ -123,6 +125,47 @@ class ScreenModelsTest extends ModelTestBase {
         duplicate.saveDespiteDuplicates();
         settle();
         assertEquals(3, onWorker(() -> context.clinic().patients().counts().total()));
+    }
+
+    @Test
+    void p6b08TheErrorNamesOnlyWhatIsMissing() {
+        PatientFormModel form = new PatientFormModel(context, id -> { });
+        form.givenNames.set("Paciente");
+        form.phone.set("555-000-0002");
+        form.paternalSurname.set("Completa");
+        form.birth.text.set("5/3/1980");
+        form.save();
+
+        assertEquals("Falta: sexo, tipo de sangre.", form.error.get());
+        assertEquals(Set.of(Field.SEX, Field.BLOOD_GROUP), form.invalid);
+        form.sex.set(Patients.Sex.F);
+        assertEquals(Set.of(Field.BLOOD_GROUP), form.invalid);
+    }
+
+    @Test
+    void p6b08ATypedDateCountsWithoutLeavingTheField() {
+        AtomicLong saved = new AtomicLong();
+        PatientFormModel form = new PatientFormModel(context, saved::set);
+        form.givenNames.set("Paciente");
+        form.paternalSurname.set("Fechada");
+        form.sex.set(Patients.Sex.F);
+        form.bloodGroup.set(Patients.BloodGroup.UNKNOWN);
+        form.phone.set("555-000-0002");
+
+        form.birth.text.set("31/02/1980");
+        form.save();
+        settle();
+        assertEquals("La fecha de nacimiento no es válida. Escríbala como dd/mm/aaaa.",
+                form.error.get());
+        assertEquals(0, saved.get());
+
+        form.birth.text.set("5/3/1980");
+        form.save();
+        settle();
+        long id = saved.get();
+        assertEquals(LocalDate.of(1980, 3, 5), onWorker(
+                () -> context.clinic().patients().find(id).data().birthDate()));
+        assertEquals("05/03/1980", form.birth.text.get());
     }
 
     @Test
@@ -241,7 +284,9 @@ class ScreenModelsTest extends ModelTestBase {
         DetailModel detail = new DetailModel(context, first, changes::incrementAndGet);
         detail.load();
         settle();
+        assertFalse(detail.edited());
         detail.time.set(LocalTime.of(11, 0));
+        assertTrue(detail.edited());
         detail.reschedule();
         settle();
         assertEquals(0, changes.get());

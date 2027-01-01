@@ -20,6 +20,8 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Labeled;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.text.Text;
@@ -216,6 +218,27 @@ final class UiDriver implements AutoCloseable {
                 .filter(node -> node.getStyleClass().contains(styleClass))
                 .anyMatch(node -> node.getOnMouseDragged() != null
                         || node.getOnDragDetected() != null));
+    }
+
+    /** Esc, as it would come from the keyboard. */
+    void escape() {
+        fx(() -> {
+            shell.scene().getRoot().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "",
+                    KeyCode.ESCAPE, false, false, false, false));
+            return null;
+        });
+        settle();
+    }
+
+    /** A click on the dimmed part around a dialog. */
+    void clickOutside() {
+        clickOn("velo", 0, 2, 2);
+    }
+
+    long count(String styleClass) {
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains(styleClass))
+                .count());
     }
 
     /** Writes in the n-th text box of the window, from 0. */

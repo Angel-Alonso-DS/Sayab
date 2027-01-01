@@ -193,15 +193,20 @@
 .hueco-hora { -fx-fill: -sayab-texto-secundario; }
 .cita { -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-padding: 2px 6px; -fx-cursor: hand; }
 .cita-pendiente { -fx-background-color: -sayab-cita-pendiente-fondo; }
-.cita-pendiente .texto-cita { -fx-fill: -sayab-cita-pendiente-texto; }
+.cita-pendiente .texto-cita { -fx-text-fill: -sayab-cita-pendiente-texto; }
 .cita-realizada { -fx-background-color: -sayab-cita-realizada-fondo; }
-.cita-realizada .texto-cita { -fx-fill: -sayab-cita-realizada-texto; }
+.cita-realizada .texto-cita { -fx-text-fill: -sayab-cita-realizada-texto; }
 .cita-cancelada { -fx-background-color: -sayab-cita-cancelada-fondo; -fx-border-color: -sayab-borde; -fx-border-width: 2px; -fx-border-style: segments(6, 4); }
-.cita-cancelada .texto-cita { -fx-fill: -sayab-cita-cancelada-texto; -fx-strikethrough: true; }
+.cita-cancelada .texto-cita { -fx-text-fill: -sayab-cita-cancelada-texto; }
+.cita-cancelada .texto-cita .text { -fx-strikethrough: true; }
+.cita-cancelada .texto-franja { -fx-fill: -sayab-cita-cancelada-texto; -fx-strikethrough: true; }
 .cita-estrecha { -fx-padding: 0; -fx-alignment: center; }
-.cita-estrecha .texto-cita { -fx-font-size: 13px; }
+.cita-estrecha .texto-franja { -fx-font-size: 13px; }
 .cita-ausente { -fx-background-color: -sayab-cita-ausente-fondo; }
-.cita-ausente .texto-cita { -fx-fill: -sayab-cita-ausente-texto; }
+.cita-ausente .texto-cita { -fx-text-fill: -sayab-cita-ausente-texto; }
+.cita-ausente .texto-franja { -fx-fill: -sayab-cita-ausente-texto; }
+.columna-hoy { -fx-fill: -sayab-columna-hoy; }
+.linea-ahora { -fx-stroke: -sayab-acento; -fx-stroke-width: 2px; }
 .icono-ausente { -fx-stroke: -sayab-cita-ausente-texto; -fx-stroke-width: 2px; -fx-fill: transparent; }
 
 .estado-pendiente { -fx-fill: -sayab-estado-pendiente; }

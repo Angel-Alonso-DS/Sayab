@@ -2,8 +2,6 @@ package app.sayab.ui.common;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.function.Function;
 import java.util.stream.IntStream;
@@ -12,6 +10,8 @@ import javafx.beans.property.StringProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableSet;
+import javafx.collections.SetChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -150,29 +150,43 @@ public final class Widgets {
         return choice(times, value, Formats::time);
     }
 
-    /** Accepts a date typed as 5/3/1980. */
-    public static DatePicker date(ObjectProperty<LocalDate> value) {
+    /** Accepts a date typed as 5/3/1980; the model reads it when the form is validated. */
+    public static DatePicker date(DateInput input) {
         DatePicker picker = new DatePicker();
         picker.setConverter(new StringConverter<LocalDate>() {
-            private final DateTimeFormatter typed = DateTimeFormatter.ofPattern("d/M/yyyy");
-
             @Override
             public String toString(LocalDate date) {
-                return date == null ? "" : typed.format(date);
+                return Formats.date(date);
             }
 
             @Override
             public LocalDate fromString(String text) {
-                try {
-                    return text == null || text.isBlank() ? null
-                            : LocalDate.parse(text.strip(), typed);
-                } catch (DateTimeParseException e) {
-                    return null;
-                }
+                return Formats.parseDate(text);
             }
         });
-        picker.setPromptText("día/mes/año");
-        picker.valueProperty().bindBidirectional(value);
+        picker.setPromptText("dd/mm/aaaa");
+        picker.valueProperty().bindBidirectional(input.value);
+        picker.getEditor().textProperty().bindBidirectional(input.text);
         return picker;
+    }
+
+    /** A field of a form that may be found wanting: red border and the reason under it. */
+    public static <E> VBox checked(String title, Node control, ObservableSet<E> invalid, E field,
+            String message) {
+        Label reason = label(message, "error");
+        VBox box = titled(title, control);
+        box.getChildren().add(reason);
+        Runnable mark = () -> {
+            boolean wrong = invalid.contains(field);
+            control.getStyleClass().remove("con-error");
+            if (wrong) {
+                control.getStyleClass().add("con-error");
+            }
+            reason.setVisible(wrong);
+            reason.setManaged(wrong);
+        };
+        invalid.addListener((SetChangeListener<E>) change -> mark.run());
+        mark.run();
+        return box;
     }
 }

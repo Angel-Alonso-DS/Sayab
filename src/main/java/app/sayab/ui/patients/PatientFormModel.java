@@ -4,9 +4,14 @@ import app.sayab.clinic.Patients;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
 import app.sayab.ui.Unsaved;
+import app.sayab.ui.common.DateInput;
+import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.StringJoiner;
 import java.util.function.LongConsumer;
 import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
@@ -15,8 +20,10 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.ObservableSet;
 
 /**
  * Registration (P-06), with all the data or with name and phone only; also completes the
@@ -24,18 +31,23 @@ import javafx.collections.ObservableList;
  */
 public final class PatientFormModel implements Unsaved {
 
+    /** What may be missing or wrong. */
+    public enum Field { GIVEN_NAMES, PHONE, SURNAME, SEX, BIRTH_DATE, BLOOD_GROUP }
+
     public final BooleanProperty complete = new SimpleBooleanProperty(true);
     public final StringProperty givenNames = new SimpleStringProperty("");
     public final StringProperty paternalSurname = new SimpleStringProperty("");
     public final StringProperty maternalSurname = new SimpleStringProperty("");
     public final ObjectProperty<Patients.Sex> sex = new SimpleObjectProperty<>();
-    public final ObjectProperty<LocalDate> birthDate = new SimpleObjectProperty<>();
+    public final DateInput birth = new DateInput();
+    public final ObjectProperty<LocalDate> birthDate = birth.value;
     public final ObjectProperty<Patients.BloodGroup> bloodGroup = new SimpleObjectProperty<>();
     public final StringProperty phone = new SimpleStringProperty("");
     public final StringProperty curp = new SimpleStringProperty("");
     public final StringProperty email = new SimpleStringProperty("");
     public final StringProperty address = new SimpleStringProperty("");
     public final StringProperty error = new SimpleStringProperty();
+    public final ObservableSet<Field> invalid = FXCollections.observableSet();
     /** The names of the possible duplicates; while not empty, the question is open. */
     public final ObservableList<String> duplicates = FXCollections.observableArrayList();
 
@@ -58,6 +70,59 @@ public final class PatientFormModel implements Unsaved {
         if (incomplete != null) {
             fill(incomplete.data());
         }
+        // A mark goes away as soon as the field is touched again.
+        unmarkOnChange(givenNames, Field.GIVEN_NAMES);
+        unmarkOnChange(phone, Field.PHONE);
+        unmarkOnChange(paternalSurname, Field.SURNAME);
+        unmarkOnChange(maternalSurname, Field.SURNAME);
+        unmarkOnChange(sex, Field.SEX);
+        unmarkOnChange(birth.text, Field.BIRTH_DATE);
+        unmarkOnChange(bloodGroup, Field.BLOOD_GROUP);
+    }
+
+    private void unmarkOnChange(ObservableValue<?> value, Field field) {
+        value.addListener((observed, old, now) -> invalid.remove(field));
+    }
+
+    // Marks and names only what is missing. False if the form cannot be saved yet.
+    private boolean validate() {
+        boolean all = complete.get();
+        boolean badDate = all && !birth.commit();
+        Map<Field, String> missing = new LinkedHashMap<>();
+        if (givenNames.get().isBlank()) {
+            missing.put(Field.GIVEN_NAMES, "nombre");
+        }
+        if (phone.get().isBlank()) {
+            missing.put(Field.PHONE, "teléfono");
+        }
+        if (all) {
+            if (paternalSurname.get().isBlank() && maternalSurname.get().isBlank()) {
+                missing.put(Field.SURNAME, "un apellido");
+            }
+            if (sex.get() == null) {
+                missing.put(Field.SEX, "sexo");
+            }
+            if (birthDate.get() == null && !badDate) {
+                missing.put(Field.BIRTH_DATE, "fecha de nacimiento");
+            }
+            if (bloodGroup.get() == null) {
+                missing.put(Field.BLOOD_GROUP, "tipo de sangre");
+            }
+        }
+        invalid.clear();
+        invalid.addAll(missing.keySet());
+        StringJoiner message = new StringJoiner(" ");
+        if (!missing.isEmpty()) {
+            message.add("Falta: " + String.join(", ", missing.values()) + ".");
+        }
+        if (badDate) {
+            invalid.add(Field.BIRTH_DATE);
+            message.add("La fecha de nacimiento no es válida. Escríbala como dd/mm/aaaa.");
+        }
+        if (message.length() > 0) {
+            error.set(message.toString());
+        }
+        return invalid.isEmpty();
     }
 
     public boolean completing() {
@@ -84,10 +149,11 @@ public final class PatientFormModel implements Unsaved {
     @Override
     public boolean dirty() {
         if (incomplete != null) {
-            return !done && !data().equals(incomplete.data());
+            return !done && (!data().equals(incomplete.data())
+                    || !birth.text.get().equals(Formats.date(incomplete.data().birthDate())));
         }
         return !done && (Stream.of(givenNames, paternalSurname, maternalSurname, phone, curp,
-                email, address).anyMatch(field -> !field.get().isBlank())
+                email, address, birth.text).anyMatch(field -> !field.get().isBlank())
                 || sex.get() != null || birthDate.get() != null || bloodGroup.get() != null);
     }
 
@@ -106,8 +172,11 @@ public final class PatientFormModel implements Unsaved {
         if (working || done) {
             return;
         }
-        working = true;
         error.set(null);
+        if (!validate()) {
+            return;
+        }
+        working = true;
         Patients.Data data = data();
         context.worker().run(() -> {
             Patients patients = context.clinic().patients();

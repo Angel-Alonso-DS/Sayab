@@ -8,6 +8,7 @@ import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
 import app.sayab.ui.SessionController;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -69,7 +70,7 @@ public final class FirstStartModel {
             return;
         }
         passwordHint.set(Access.passwordProblem(password.get().toCharArray(), username.get(),
-                doctorName.get()).orElse("La contraseña sirve."));
+                doctorName.get()).orElse("La contraseña cumple los requisitos."));
     }
 
     public void fromScratch() {
@@ -80,7 +81,14 @@ public final class FirstStartModel {
 
     public void doctorDone() {
         if (doctorName.get().isBlank() || licence.get().isBlank()) {
-            error.set("Escriba el nombre y la cédula profesional.");
+            List<String> missing = new ArrayList<>();
+            if (doctorName.get().isBlank()) {
+                missing.add("nombre completo");
+            }
+            if (licence.get().isBlank()) {
+                missing.add("cédula profesional");
+            }
+            error.set("Falta: " + String.join(", ", missing) + ".");
             return;
         }
         error.set(null);
@@ -196,7 +204,9 @@ public final class FirstStartModel {
         }
         Path file = backupFile.get();
         if (file == null || secret.get().isBlank()) {
-            error.set("Elija el respaldo y escriba la contraseña o el código.");
+            error.set(file == null ? secret.get().isBlank()
+                    ? "Falta: el respaldo, la contraseña o el código."
+                    : "Falta: el respaldo." : "Falta: la contraseña o el código.");
             return;
         }
         boolean byCode = withCode.get();

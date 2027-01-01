@@ -4,10 +4,14 @@ import app.sayab.clinic.Patients;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
 import app.sayab.ui.Unsaved;
+import app.sayab.ui.common.DateInput;
 import app.sayab.ui.common.Labels;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.StringJoiner;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -16,11 +20,17 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.ObservableSet;
 
 /** Scheduling (P-17), for a registered patient or a new one with name and phone. */
 public final class ScheduleModel implements Unsaved {
 
-    public final ObjectProperty<LocalDate> date = new SimpleObjectProperty<>();
+    /** What may be missing or wrong. */
+    public enum Field { DATE, TIME, PATIENT, NAME, PHONE }
+
+    public final DateInput day = new DateInput();
+    public final ObjectProperty<LocalDate> date = day.value;
+    public final ObservableSet<Field> invalid = FXCollections.observableSet();
     public final ObjectProperty<LocalTime> time = new SimpleObjectProperty<>();
     public final BooleanProperty newPatient = new SimpleBooleanProperty();
     public final StringProperty query = new SimpleStringProperty("");
@@ -43,6 +53,11 @@ public final class ScheduleModel implements Unsaved {
         date.set(start.toLocalDate());
         time.set(start.toLocalTime());
         query.addListener((observed, old, text) -> search(text));
+        day.text.addListener((observed, old, now) -> invalid.remove(Field.DATE));
+        this.time.addListener((observed, old, now) -> invalid.remove(Field.TIME));
+        selected.addListener((observed, old, now) -> invalid.remove(Field.PATIENT));
+        name.addListener((observed, old, now) -> invalid.remove(Field.NAME));
+        phone.addListener((observed, old, now) -> invalid.remove(Field.PHONE));
     }
 
     private void search(String text) {
@@ -70,15 +85,10 @@ public final class ScheduleModel implements Unsaved {
             return;
         }
         error.set(null);
-        if (date.get() == null || time.get() == null) {
-            error.set("Elija la fecha y la hora.");
+        if (!validate()) {
             return;
         }
         if (!newPatient.get()) {
-            if (selected.get() == null) {
-                error.set("Elija un paciente.");
-                return;
-            }
             store();
             return;
         }
@@ -98,6 +108,44 @@ public final class ScheduleModel implements Unsaved {
                 duplicates.setAll(found);
             }
         }, this::fail);
+    }
+
+    // Marks and names only what is missing.
+    private boolean validate() {
+        boolean badDate = !day.commit();
+        Map<Field, String> missing = new LinkedHashMap<>();
+        if (date.get() == null && !badDate) {
+            missing.put(Field.DATE, "fecha");
+        }
+        if (time.get() == null) {
+            missing.put(Field.TIME, "hora");
+        }
+        if (!newPatient.get()) {
+            if (selected.get() == null) {
+                missing.put(Field.PATIENT, "elegir un paciente");
+            }
+        } else {
+            if (name.get().isBlank()) {
+                missing.put(Field.NAME, "nombre");
+            }
+            if (phone.get().isBlank()) {
+                missing.put(Field.PHONE, "teléfono");
+            }
+        }
+        invalid.clear();
+        invalid.addAll(missing.keySet());
+        StringJoiner message = new StringJoiner(" ");
+        if (!missing.isEmpty()) {
+            message.add("Falta: " + String.join(", ", missing.values()) + ".");
+        }
+        if (badDate) {
+            invalid.add(Field.DATE);
+            message.add("La fecha no es válida. Escríbala como dd/mm/aaaa.");
+        }
+        if (message.length() > 0) {
+            error.set(message.toString());
+        }
+        return invalid.isEmpty();
     }
 
     public void saveDespiteDuplicates() {

@@ -63,6 +63,12 @@ public final class Screenshots {
 
     private void shot(String name) throws IOException {
         ui.settle();
+        // Longer than the fade of a dialog.
+        try {
+            Thread.sleep(200);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
         BufferedImage image = UiDriver.fx(() -> SwingFXUtils.fromFXImage(
                 ui.shell.scene().snapshot(null), null));
         ImageIO.write(image, "png", output.resolve(name + "-" + size + ".png").toFile());

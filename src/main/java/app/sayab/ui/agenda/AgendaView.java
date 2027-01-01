@@ -7,11 +7,13 @@ import app.sayab.ui.common.StatusStyle;
 import app.sayab.ui.common.Widgets;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleGroup;
@@ -40,6 +42,7 @@ public final class AgendaView {
     private final ScrollPane scroll = new ScrollPane(grid);
     private final Text title = new Text();
     private boolean placeScroll = true;
+    private LocalDateTime drawn;
 
     public AgendaView(AgendaModel model, Consumer<LocalDateTime> schedule, LongConsumer detail) {
         this.model = model;
@@ -101,6 +104,13 @@ public final class AgendaView {
         return new VBox(8, bar, Widgets.bound(model.error, "error"), header, scroll);
     }
 
+    /** Called every second, so that the line of the time moves. */
+    public void tick() {
+        if (drawn != null && !drawn.equals(model.now().truncatedTo(ChronoUnit.MINUTES))) {
+            draw();
+        }
+    }
+
     private double columnWidth(AgendaLayout.Grid layout) {
         double width = scroll.getViewportBounds().getWidth();
         return Math.max(60, (width - HOURS_WIDTH) / layout.days());
@@ -120,6 +130,14 @@ public final class AgendaView {
         double height = (layout.endMinute() - layout.startMinute()) * PIXELS_PER_MINUTE;
         grid.setMinHeight(height);
         grid.setPrefHeight(height);
+        LocalDateTime now = model.now();
+        long today = ChronoUnit.DAYS.between(layout.firstDay(), now.toLocalDate());
+        boolean currentDays = today >= 0 && today < layout.days();
+        if (currentDays) {
+            Rectangle wash = new Rectangle(HOURS_WIDTH + today * column, 0, column, height);
+            wash.getStyleClass().add("columna-hoy");
+            grid.getChildren().add(wash);
+        }
         for (int minute = layout.startMinute(); minute <= layout.endMinute(); minute += 60) {
             double y = layout.y(minute, PIXELS_PER_MINUTE);
             line(HOURS_WIDTH, y, width, y);
@@ -139,6 +157,16 @@ public final class AgendaView {
         }
         for (AgendaLayout.Block block : layout.blocks()) {
             grid.getChildren().add(block(shown, block, column));
+        }
+        drawn = now.truncatedTo(ChronoUnit.MINUTES);
+        int minuteNow = now.getHour() * 60 + now.getMinute();
+        if (currentDays && minuteNow >= layout.startMinute() && minuteNow <= layout.endMinute()) {
+            double y = layout.y(minuteNow, PIXELS_PER_MINUTE);
+            Line hand = new Line(HOURS_WIDTH + today * column, y,
+                    HOURS_WIDTH + (today + 1) * column, y);
+            hand.getStyleClass().add("linea-ahora");
+            hand.setMouseTransparent(true);
+            grid.getChildren().add(hand);
         }
         if (placeScroll && scroll.getViewportBounds().getHeight() > 0) {
             placeScroll = false;
@@ -171,27 +199,26 @@ public final class AgendaView {
         if (width < NARROW) {
             box.getStyleClass().add("cita-estrecha");
             Text state = new Text(Labels.status(appointment.status()));
-            state.getStyleClass().add("texto-cita");
+            state.getStyleClass().add("texto-franja");
             state.setRotate(-90);
             box.getChildren().add(new javafx.scene.Group(state));
             return box;
         }
-        Text time = new Text(Formats.time(appointment.start()));
-        Text name = new Text(shown.names().get(appointment.id()));
-        time.getStyleClass().add("texto-cita");
-        name.getStyleClass().add("texto-cita");
-        name.setWrappingWidth(Math.max(20, width - 14));
+        Label text = new Label(Formats.time(appointment.start()) + " "
+                + shown.names().get(appointment.id()));
+        text.getStyleClass().add("texto-cita");
+        text.setEllipsisString("…");
+        text.setMinWidth(0);
+        text.setMaxWidth(Math.max(20, width - 12));
         if (appointment.status() == Appointments.Status.MISSED) {
             SVGPath slash = new SVGPath();
             slash.setContent("M2 10 L10 2");
             slash.getStyleClass().add("icono-ausente");
             Circle circle = new Circle(6, 6, 6);
             circle.getStyleClass().add("icono-ausente");
-            box.getChildren().add(Widgets.row(new javafx.scene.Group(circle, slash), time));
-        } else {
-            box.getChildren().add(time);
+            text.setGraphic(new javafx.scene.Group(circle, slash));
         }
-        box.getChildren().add(name);
+        box.getChildren().add(text);
         return box;
     }
 
