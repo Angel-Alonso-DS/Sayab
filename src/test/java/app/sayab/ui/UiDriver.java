@@ -73,7 +73,7 @@ final class UiDriver implements AutoCloseable {
     }
 
     UiDriver(Path temporary, double width, double height) {
-        this(temporary, new WindowFit(true, width, height), false);
+        this(temporary, WindowFit.of(0, 0, width, height), false);
     }
 
     UiDriver(Path temporary, WindowFit fit, boolean prototype) {

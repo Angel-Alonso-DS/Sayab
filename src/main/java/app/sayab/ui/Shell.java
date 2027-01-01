@@ -60,10 +60,14 @@ public final class Shell {
         Theme.style(scene);
         stage.setTitle(prototype ? "Sayab (prototipo)" : "Sayab");
         stage.setScene(scene);
-        if (fit.fits()) {
-            stage.setMinWidth(WindowFit.MIN_WIDTH);
-            stage.setMinHeight(WindowFit.MIN_HEIGHT);
-        } else {
+        // The window, title bar included, over the usable area.
+        stage.setX(fit.x());
+        stage.setY(fit.y());
+        stage.setWidth(fit.width());
+        stage.setHeight(fit.height());
+        stage.setMinWidth(fit.minWidth());
+        stage.setMinHeight(fit.minHeight());
+        if (!fit.fits()) {
             stage.setMaximized(true);
             global.ask("Pantalla pequeña", "Sayab necesita al menos 1200 × 640. Algunas partes"
                     + " pueden no verse. Reduzca la escala en Configuración → Pantalla.",

@@ -49,12 +49,12 @@ public final class Screenshots {
         // Common screens at 100 % and 150 %, as the prototype build shows them.
         for (int[] screen : new int[][] {{1366, 768}, {1280, 720}}) {
             try (UiDriver ui = new UiDriver(workspace(),
-                    new WindowFit(true, screen[0], screen[1]), true)) {
+                    WindowFit.of(0, 0, screen[0], screen[1]), true)) {
                 new Screenshots(output, ui, screen[0] + "x" + screen[1]).commonScreens();
             }
         }
         try (UiDriver ui = new UiDriver(workspace(),
-                new WindowFit(true, 1280, 672), true)) {
+                WindowFit.of(0, 0, 1280, 672), true)) {
             new Screenshots(output, ui, "1280x672").shot("00-prototipo");
         }
     }

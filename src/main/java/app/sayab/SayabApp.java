@@ -42,7 +42,8 @@ public final class SayabApp extends Application {
         Theme.apply();
         Rectangle2D usable = Screen.getPrimary().getVisualBounds();
         Shell shell = new Shell(stage, context, prototype,
-                WindowFit.of(usable.getWidth(), usable.getHeight()));
+                WindowFit.of(usable.getMinX(), usable.getMinY(),
+                        usable.getWidth(), usable.getHeight()));
         shell.show();
         worker.run(() -> {
             Optional<InstanceLock> acquired = InstanceLock.acquire(folders.root());

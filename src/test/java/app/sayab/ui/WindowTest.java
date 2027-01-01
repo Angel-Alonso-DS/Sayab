@@ -301,7 +301,7 @@ class WindowTest {
         for (int[] size : new int[][] {{1366, 768}, {1280, 720}}) {
             ui.close();
             ui = new UiDriver(temporary.resolve("home" + run++),
-                    new WindowFit(true, size[0], size[1]), true);
+                    WindowFit.of(0, 0, size[0], size[1]), true);
             install();
             ui.fillWithMadeUpData();
             ui.click("Pacientes");
@@ -572,7 +572,7 @@ class WindowTest {
     void p613ASmallScreenIsWarnedAboutAndAPrototypeSaysSo() {
         assertFalse(ui.text().contains("Prototipo"));
         ui.close();
-        ui = new UiDriver(temporary.resolve("otra"), new WindowFit(false, 1180, 620), true);
+        ui = new UiDriver(temporary.resolve("otra"), WindowFit.of(0, 0, 1180, 620), true);
 
         String text = ui.text();
         assertTrue(text.contains("Pantalla pequeña"));

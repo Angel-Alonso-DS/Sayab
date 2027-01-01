@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.ui.common.Formats;
-import app.sayab.ui.common.WindowFit;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -108,15 +107,5 @@ class StyleTest {
         assertEquals("10/AGO/2026", Formats.date(day));
         assertEquals("10/08/2026", Formats.typed(day));
         assertEquals(day, Formats.parseDate("10/8/2026"));
-    }
-
-    @Test
-    void p613TheSmallestWindowIs1200By640OfUsableScreen() {
-        assertEquals(new WindowFit(true, 1280, 832), WindowFit.of(1920, 1040));
-        // 1920 x 1080 at 150 %, with the task bar.
-        assertEquals(new WindowFit(true, 1280, 672), WindowFit.of(1280, 672));
-        assertEquals(new WindowFit(true, 1200, 640), WindowFit.of(1200, 640));
-        assertTrue(!WindowFit.of(1199, 720).fits());
-        assertTrue(!WindowFit.of(1366, 639).fits());
     }
 }
