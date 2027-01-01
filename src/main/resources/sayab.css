@@ -293,3 +293,9 @@
 .estado-realizada { -fx-fill: -sayab-estado-realizada; }
 .estado-cancelada { -fx-fill: -sayab-estado-cancelada; -fx-strikethrough: true; }
 .estado-ausente { -fx-fill: -sayab-estado-ausente; }
+
+/*
+ * The fonts carry no hinting: on Windows gray smoothing leaves them blurred. By type and by class,
+ * to reach the plain texts and those inside controls.
+ */
+Text, .text { -fx-font-smoothing-type: lcd; }

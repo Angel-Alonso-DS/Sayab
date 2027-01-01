@@ -38,6 +38,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
+import javafx.scene.text.FontSmoothingType;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
@@ -293,6 +294,16 @@ final class UiDriver implements AutoCloseable {
             }
             return fonts;
         });
+    }
+
+    /** The texts in sight, those of fields and tables too, that are not smoothed for an LCD. */
+    List<String> notSmoothedForLcd() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof Text shown
+                        && shown.getFontSmoothingType() != FontSmoothingType.LCD)
+                .map(node -> node.getParent().getClass().getSimpleName() + " "
+                        + ((Text) node).getText())
+                .toList());
     }
 
     /**

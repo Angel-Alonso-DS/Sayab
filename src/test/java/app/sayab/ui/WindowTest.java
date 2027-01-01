@@ -254,6 +254,24 @@ class WindowTest {
     }
 
     @Test
+    void everyTextIsSmoothedForAnLcdScreen() {
+        assertEquals(List.of(), ui.notSmoothedForLcd(), "primer arranque");
+        install();
+        ui.fillWithMadeUpData();
+        for (String page : new String[] {"Inicio", "Pacientes", "Agenda"}) {
+            ui.click(page);
+            assertEquals(List.of(), ui.notSmoothedForLcd(), page);
+        }
+        ui.click("+ Agendar cita");
+        assertEquals(List.of(), ui.notSmoothedForLcd(), "Agendar cita");
+        ui.escape();
+        ui.click("Pacientes");
+        ui.click("+ Nuevo paciente");
+        ui.type(0, "Paciente");
+        assertEquals(List.of(), ui.notSmoothedForLcd(), "alta");
+    }
+
+    @Test
     void p6b01TheTextOfControlsIsCentredAndRowsKeepTheirHeight() {
         install();
         ui.fillWithMadeUpData();
