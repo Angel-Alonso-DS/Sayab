@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -207,6 +208,38 @@ public final class Patients {
         if (!Objects.equals(old, value)) {
             changed.add(field);
         }
+    }
+
+    /**
+     * The patients that are not archived with the latest activity first: their registration or
+     * their last appointment that has taken place and was not cancelled.
+     */
+    public List<Patient> recent(int limit) {
+        record Activity(long id, Instant last) {
+        }
+        return store.read(() -> {
+            List<Activity> all = store.list("SELECT p.id, p.creado_en,"
+                    + " (SELECT max(inicio) FROM citas c WHERE c.paciente_id = p.id"
+                    + " AND c.estado <> 'cancelada' AND c.inicio <= ?) AS ultima"
+                    + " FROM pacientes p WHERE p.estado <> 'archivado'",
+                    r -> new Activity(r.getLong("id"), latest(
+                            Store.stamp(r.getString("creado_en")),
+                            store.local(r.getString("ultima")))),
+                    store.localNow());
+            List<Patient> recent = new ArrayList<>();
+            for (Activity one : all.stream()
+                    .sorted(Comparator.comparing(Activity::last)
+                            .thenComparingLong(Activity::id).reversed())
+                    .limit(limit)
+                    .toList()) {
+                recent.add(find(one.id()));
+            }
+            return recent;
+        });
+    }
+
+    private static Instant latest(Instant registered, Instant visit) {
+        return visit != null && visit.isAfter(registered) ? visit : registered;
     }
 
     /** Archives, cancelling every pending appointment if asked to (§5.2). */

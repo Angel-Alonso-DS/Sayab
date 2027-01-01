@@ -6,7 +6,6 @@ import app.sayab.ui.agenda.ScheduleModel.Field;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
-import app.sayab.ui.common.StatusStyle;
 import app.sayab.ui.common.Widgets;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
@@ -129,8 +128,7 @@ public final class AgendaDialogs {
                     Widgets.label(Formats.date(appointment.start().toLocalDate()) + ", de "
                             + Formats.time(appointment.start()) + " a "
                             + Formats.time(appointment.end())),
-                    Widgets.status(Labels.status(appointment.status()),
-                            StatusStyle.text(appointment.status())));
+                    Widgets.state(appointment.status()));
             if (model.pending()) {
                 var reschedule = Widgets.button("Reprogramar", model::reschedule);
                 var cancel = Widgets.button("Cancelar cita", () -> confirm(overlay, reopen[0],

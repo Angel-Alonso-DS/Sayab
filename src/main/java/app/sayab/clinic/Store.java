@@ -121,6 +121,20 @@ final class Store {
         return LocalDate.now(clock);
     }
 
+    private static final DateTimeFormatter LOCAL =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm");
+
+    /** Now in local time, in the format of the times of the agenda. */
+    String localNow() {
+        return LOCAL.format(LocalDateTime.now(clock));
+    }
+
+    /** A time of the agenda as an instant; null stays null. */
+    Instant local(String value) {
+        return value == null ? null
+                : LocalDateTime.parse(value, LOCAL).atZone(clock.getZone()).toInstant();
+    }
+
     static String stamp(Instant instant) {
         return STAMP.format(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
     }

@@ -1,5 +1,6 @@
 package app.sayab.ui.common;
 
+import app.sayab.clinic.Appointments;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -13,6 +14,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableSet;
 import javafx.collections.SetChangeListener;
 import javafx.geometry.Pos;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -23,6 +25,8 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.SVGPath;
 import javafx.scene.text.Text;
 import javafx.util.StringConverter;
 
@@ -121,6 +125,22 @@ public final class Widgets {
         Text status = new Text(text);
         status.getStyleClass().add(style);
         return status;
+    }
+
+    /** The state of an appointment in a list: colour, and an icon for who did not come. */
+    public static Node state(Appointments.Status status) {
+        Text text = status(Labels.status(status), StatusStyle.text(status));
+        return status == Appointments.Status.MISSED ? row(missedIcon(), text) : row(text);
+    }
+
+    /** A crossed circle. */
+    public static Node missedIcon() {
+        SVGPath slash = new SVGPath();
+        slash.setContent("M2 10 L10 2");
+        slash.getStyleClass().add("icono-ausente");
+        Circle circle = new Circle(6, 6, 6);
+        circle.getStyleClass().add("icono-ausente");
+        return new Group(circle, slash);
     }
 
     public static <T> ComboBox<T> choice(List<T> values, ObjectProperty<T> value,

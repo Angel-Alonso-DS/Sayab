@@ -80,7 +80,7 @@ class WindowTest {
     void p605TheLockedWindowHoldsOnlyTheLockScreenAndKeepsWhatWasTyped() {
         install();
         ui.click("Pacientes");
-        ui.click("Registrar paciente");
+        ui.click("+ Nuevo paciente");
         ui.type(0, "Nombre A Medias");
         assertTrue(ui.text().contains("Nombre A Medias"));
 
@@ -123,7 +123,7 @@ class WindowTest {
     void p6b08ADateTypedInItsBoxIsTakenWhenSaving() {
         install();
         ui.click("Pacientes");
-        ui.click("Registrar paciente");
+        ui.click("+ Nuevo paciente");
         ui.type(0, "Paciente");
         ui.type(1, "555-000-0007");
         ui.type(2, "Escrita");
@@ -162,12 +162,12 @@ class WindowTest {
     void p6b07AFormWithSomethingTypedAsksBeforeClosing() {
         install();
         ui.click("Agenda");
-        ui.click("Agendar cita");
+        ui.click("+ Agendar cita");
         ui.escape();
         assertFalse(ui.text().contains("Agendar cita\nFecha"));
         assertEquals(0, ui.count("tarjeta"));
 
-        ui.click("Agendar cita");
+        ui.click("+ Agendar cita");
         ui.choose("Paciente nuevo");
         ui.run(() -> { });
         ui.type(1, "Nombre A Medias");
@@ -179,6 +179,19 @@ class WindowTest {
         assertTrue(ui.text().contains("Nombre A Medias"));
         ui.clickOutside();
         ui.click("Descartar");
+        assertEquals(0, ui.count("tarjeta"));
+    }
+
+    @Test
+    void p6b05TheLinkOfARowSchedulesForThatPatient() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Pacientes");
+        ui.click("+ Agendar cita");
+
+        String text = ui.text();
+        assertTrue(text.contains("Elegido: "), text);
+        ui.escape();
         assertEquals(0, ui.count("tarjeta"));
     }
 
@@ -218,8 +231,8 @@ class WindowTest {
         ui.click("Inicio");
         assertTrue(ui.text().contains("Citas de hoy"));
         ui.click("Pacientes");
-        assertTrue(ui.text().contains("555-000-0001"));
-        ui.click("Registrar paciente");
+        assertTrue(ui.text().contains("Ejemplo Prueba, Paciente"));
+        ui.click("+ Nuevo paciente");
         ui.click("Guardar paciente");
         ui.click("Cancelar");
         ui.run(() -> ui.shell.main().showRecord(patient));

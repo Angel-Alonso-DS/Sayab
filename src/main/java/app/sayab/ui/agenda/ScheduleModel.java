@@ -46,6 +46,8 @@ public final class ScheduleModel implements Unsaved {
     private boolean working;
     private boolean done;
     private int latest;
+    /** The patient the dialog was opened for; choosing it is not something typed. */
+    private Patients.Patient preset;
 
     public ScheduleModel(AppContext context, LocalDateTime start, Runnable scheduled) {
         this.context = context;
@@ -58,6 +60,14 @@ public final class ScheduleModel implements Unsaved {
         selected.addListener((observed, old, now) -> invalid.remove(Field.PATIENT));
         name.addListener((observed, old, now) -> invalid.remove(Field.NAME));
         phone.addListener((observed, old, now) -> invalid.remove(Field.PHONE));
+    }
+
+    /** Opens with that patient already chosen. */
+    public void choose(long patientId) {
+        context.worker().run(() -> context.clinic().patients().find(patientId), found -> {
+            preset = found;
+            selected.set(found);
+        }, this::fail);
     }
 
     private void search(String text) {
@@ -76,7 +86,7 @@ public final class ScheduleModel implements Unsaved {
 
     @Override
     public boolean dirty() {
-        return !done && (selected.get() != null || !query.get().isBlank()
+        return !done && (selected.get() != preset || !query.get().isBlank()
                 || !name.get().isBlank() || !phone.get().isBlank());
     }
 

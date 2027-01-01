@@ -87,6 +87,21 @@
     -fx-padding: 0 4px;
 }
 .button.enlace:hover, .button.enlace:focused { -fx-underline: true; }
+.button.enlace:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo; -fx-background-insets: -4px, -2px; }
+
+/* A card with a figure (design §5). */
+.button.indicadora, .button.indicadora:hover {
+    -fx-background-color: -sayab-fondo;
+    -fx-border-color: -sayab-borde;
+    -fx-background-radius: 23px;
+    -fx-border-radius: 23px;
+    -fx-text-fill: -sayab-texto;
+    -fx-font-weight: normal;
+    -fx-font-size: 16px;
+    -fx-text-alignment: center;
+    -fx-padding: 12px 10px;
+}
+.button.pagina { -fx-padding: 5px 12px; }
 
 /* Fields */
 .text-field, .password-field, .combo-box-base {

@@ -18,6 +18,7 @@ import app.sayab.ui.patients.PatientsModel;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -88,6 +89,111 @@ class ScreenModelsTest extends ModelTestBase {
         settle();
         assertEquals(0, list.page.get());
         assertEquals(12, list.total.get());
+    }
+
+    @Test
+    void p6b04HomeCountsOnlyWhatIsOfToday() {
+        long id = patient("Paciente Prueba", "555-000-0001");
+        long done = appointment(id, TEN.minusHours(2));
+        appointment(id, TEN);
+        appointment(id, TEN.plusHours(2));
+        long cancelled = appointment(id, TEN.plusHours(3));
+        appointment(id, TEN.plusDays(1));
+        onWorkerDo(() -> {
+            context.clinic().appointments().markDone(done);
+            context.clinic().appointments().cancel(cancelled);
+        });
+
+        HomeModel home = new HomeModel(context);
+        home.load();
+        settle();
+
+        assertEquals("10:00 con Paciente Prueba", home.next.get());
+        assertEquals(2, home.pending.get());
+        assertEquals(3, home.visits.get());
+        assertEquals(4, home.today.size());
+
+        clock.advance(java.time.Duration.ofHours(6));
+        home.load();
+        settle();
+        assertEquals("Sin más citas hoy", home.next.get());
+    }
+
+    @Test
+    void p6b04TheLatestPatientsAreTheOnesRegisteredOrSeenLast() {
+        long first = patient("Primera Prueba", "555-000-0001");
+        for (int i = 2; i <= 6; i++) {
+            clock.advance(java.time.Duration.ofMinutes(1));
+            patient("Paciente Prueba " + i, "555-000-000" + i);
+        }
+        HomeModel home = new HomeModel(context);
+        home.load();
+        settle();
+        assertEquals(5, home.recent.size());
+        assertFalse(home.recent.stream().anyMatch(r -> r.patientId() == first));
+
+        // A visit that has taken place brings the patient back to the top; a future one not.
+        appointment(first, TEN.plusDays(3));
+        home.load();
+        settle();
+        assertFalse(home.recent.stream().anyMatch(r -> r.patientId() == first));
+        clock.advance(java.time.Duration.ofDays(4));
+        home.load();
+        settle();
+        assertEquals(first, home.recent.getFirst().patientId());
+    }
+
+    @Test
+    void p6b05TotalsAgesAndNumberedPages() {
+        assertEquals(List.of(0), PatientsModel.numbers(0, 1));
+        assertEquals(List.of(0, 1, 2, 3, 4), PatientsModel.numbers(0, 9));
+        assertEquals(List.of(2, 3, 4, 5, 6), PatientsModel.numbers(4, 9));
+        assertEquals(List.of(4, 5, 6, 7, 8), PatientsModel.numbers(8, 9));
+
+        for (int i = 10; i < 21; i++) {
+            patient("Paciente Prueba " + i, "555-000-00" + i);
+        }
+        long born = onWorker(() -> context.clinic().patients().create(new Patients.Data(
+                "Zoe", "Zeta", null, Patients.Sex.F, LocalDate.of(2000, 12, 24),
+                Patients.BloodGroup.UNKNOWN, "555-000-0099", null, null, null)).id());
+        PatientsModel list = new PatientsModel(context);
+        list.load();
+        settle();
+        assertEquals(new Patients.Counts(12, 12, 0), list.counts.get());
+        list.goTo(1);
+        settle();
+        assertEquals(2, list.rows.size());
+        // The day before the birthday.
+        assertEquals("25", list.age(list.rows.stream()
+                .filter(p -> p.id() == born).findFirst().orElseGet(() -> onWorker(
+                        () -> context.clinic().patients().find(born)))));
+
+        // Archiving the last ones leaves the second page empty: the first one is shown.
+        onWorkerDo(() -> {
+            context.clinic().patients().archive(born, false);
+            context.clinic().patients().archive(list.rows.getFirst().id() == born
+                    ? list.rows.get(1).id() : list.rows.getFirst().id(), false);
+        });
+        list.load();
+        settle();
+        assertEquals(0, list.page.get());
+        assertEquals(10, list.rows.size());
+        assertEquals(new Patients.Counts(12, 10, 2), list.counts.get());
+    }
+
+    @Test
+    void p6b05SchedulingFromTheListComesWithThePatientChosen() {
+        long id = patient("Paciente Prueba", "555-000-0001");
+        AtomicInteger done = new AtomicInteger();
+        ScheduleModel schedule = new ScheduleModel(context, TEN, done::incrementAndGet);
+        schedule.choose(id);
+        settle();
+
+        assertEquals(id, schedule.selected.get().id());
+        assertFalse(schedule.dirty());
+        schedule.save();
+        settle();
+        assertEquals(1, done.get(), schedule.error.get());
     }
 
     @Test

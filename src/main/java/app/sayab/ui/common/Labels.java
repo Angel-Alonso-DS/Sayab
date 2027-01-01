@@ -2,6 +2,8 @@ package app.sayab.ui.common;
 
 import app.sayab.clinic.Appointments;
 import app.sayab.clinic.Patients;
+import java.time.LocalDate;
+import java.time.Period;
 
 /** The Spanish names of the values of the data layer. */
 public final class Labels {
@@ -39,6 +41,11 @@ public final class Labels {
             return "";
         }
         return group == Patients.BloodGroup.UNKNOWN ? "Desconocido" : group.code();
+    }
+
+    /** In whole years; a dash if the date of birth is not known. */
+    public static String age(LocalDate birth, LocalDate today) {
+        return birth == null ? "—" : Integer.toString(Period.between(birth, today).getYears());
     }
 
     /** Surnames first, as the list is sorted. */

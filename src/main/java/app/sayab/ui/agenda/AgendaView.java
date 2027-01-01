@@ -21,10 +21,8 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.shape.SVGPath;
 import javafx.scene.text.Text;
 
 /** The agenda of our own (design §5): a click opens or schedules; nothing is dragged. */
@@ -97,7 +95,7 @@ public final class AgendaView {
                     model.next();
                 }),
                 title, week, day,
-                Widgets.button("Agendar cita", () -> schedule.accept(
+                Widgets.button("+ Agendar cita", () -> schedule.accept(
                         model.anchor.get().atTime(9, 0)), "primario"));
         bar.setAlignment(Pos.CENTER_LEFT);
         draw();
@@ -198,7 +196,9 @@ public final class AgendaView {
         // In a strip there is no room for the name: the state is written along it.
         if (width < NARROW) {
             box.getStyleClass().add("cita-estrecha");
-            Text state = new Text(Labels.status(appointment.status()));
+            // Short, so that it fits along the block at the smallest size of letter.
+            Text state = new Text(appointment.status() == Appointments.Status.CANCELLED
+                    ? "Canc." : Labels.status(appointment.status()));
             state.getStyleClass().add("texto-franja");
             state.setRotate(-90);
             box.getChildren().add(new javafx.scene.Group(state));
@@ -211,12 +211,7 @@ public final class AgendaView {
         text.setMinWidth(0);
         text.setMaxWidth(Math.max(20, width - 12));
         if (appointment.status() == Appointments.Status.MISSED) {
-            SVGPath slash = new SVGPath();
-            slash.setContent("M2 10 L10 2");
-            slash.getStyleClass().add("icono-ausente");
-            Circle circle = new Circle(6, 6, 6);
-            circle.getStyleClass().add("icono-ausente");
-            text.setGraphic(new javafx.scene.Group(circle, slash));
+            text.setGraphic(Widgets.missedIcon());
         }
         box.getChildren().add(text);
         return box;

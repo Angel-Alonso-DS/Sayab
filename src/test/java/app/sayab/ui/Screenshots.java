@@ -95,7 +95,7 @@ public final class Screenshots {
         shot("05-inicio");
         ui.click("Pacientes");
         shot("06-pacientes");
-        ui.click("Registrar paciente");
+        ui.click("+ Nuevo paciente");
         shot("07-registrar-paciente");
         ui.run(() -> ui.shell.main().showRecord(patient));
         shot("08-resumen-del-paciente");

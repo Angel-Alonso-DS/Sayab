@@ -4,26 +4,25 @@ import app.sayab.clinic.Patients;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
+import app.sayab.ui.common.Tables;
 import app.sayab.ui.common.Widgets;
 import app.sayab.ui.patients.PatientFormModel.Field;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.LongConsumer;
-import javafx.beans.binding.Bindings;
-import javafx.beans.property.ReadOnlyStringWrapper;
+import java.util.function.LongFunction;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.RadioButton;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /** The screens of patients: list (P-04), registration (P-06) and summary (P-08). */
@@ -32,63 +31,75 @@ public final class PatientViews {
     private PatientViews() {
     }
 
-    public static Node list(PatientsModel model, LongConsumer open, Runnable register) {
+    public static Node list(PatientsModel model, LongConsumer open, Runnable register,
+            LongFunction<Runnable> schedule) {
         TextField search = Widgets.field(model.query);
         search.setPromptText("Buscar por nombre o teléfono");
-        search.setPrefWidth(360);
-        ToggleGroup group = new ToggleGroup();
-        RadioButton active = new RadioButton("Activos");
-        RadioButton archived = new RadioButton("Archivados");
-        active.setToggleGroup(group);
-        archived.setToggleGroup(group);
-        (model.filter.get() == Patients.Filter.ACTIVE ? active : archived).setSelected(true);
-        active.setOnAction(e -> model.filter.set(Patients.Filter.ACTIVE));
-        archived.setOnAction(e -> model.filter.set(Patients.Filter.ARCHIVED));
+        HBox.setHgrow(search, Priority.ALWAYS);
+        var filter = Widgets.choice(List.of(Patients.Filter.values()), model.filter,
+                chosen -> chosen == Patients.Filter.ACTIVE ? "Activos" : "Archivados");
+        filter.setMinWidth(140);
 
-        TableView<Patients.Patient> table = new TableView<>(model.rows);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Nombre", 420, p -> Labels.name(p.data())));
-        table.getColumns().add(column("Teléfono", 200, p -> p.data().phone()));
-        table.getColumns().add(column("Estado", 200, p -> Labels.state(p.state())));
-        table.setPlaceholder(Widgets.label("Sin resultados.", "secundario"));
-        table.setRowFactory(view -> {
-            TableRow<Patients.Patient> row = new TableRow<>();
-            row.setOnMouseClicked(e -> {
-                if (!row.isEmpty()) {
-                    open.accept(row.getItem().id());
-                }
-            });
-            return row;
-        });
-        table.setOnKeyPressed(e -> {
-            Patients.Patient selected = table.getSelectionModel().getSelectedItem();
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER && selected != null) {
-                open.accept(selected.id());
+        var totals = Widgets.label("", "subtitulo");
+        totals.textProperty().bind(model.counts.map(counts -> "Total: " + counts.total()
+                + "   |   Activos: " + counts.active()
+                + "   |   Archivados: " + counts.archived()));
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+
+        HBox pages = Widgets.row();
+        pages.setSpacing(6);
+        Runnable number = () -> showPages(model, pages);
+        model.page.addListener((observed, old, now) -> number.run());
+        model.total.addListener((observed, old, now) -> number.run());
+        number.run();
+
+        TableView<Patients.Patient> table = Tables.of(model.rows,
+                patient -> open.accept(patient.id()), "Sin resultados.");
+        Tables.drawn(table, "Nombre", 420, patient -> {
+            HBox name = Widgets.row(Widgets.label(Labels.name(patient.data())));
+            if (patient.state() == Patients.State.INCOMPLETE) {
+                name.getChildren().add(Widgets.label(Labels.state(patient.state()),
+                        "secundario"));
             }
+            return name;
         });
-        VBox.setVgrow(table, Priority.ALWAYS);
-        var pages = Widgets.label("", "secundario");
-        pages.textProperty().bind(Bindings.createStringBinding(
-                () -> "Página " + (model.page.get() + 1) + " de " + model.pages() + " · "
-                        + model.total.get() + " pacientes",
-                model.page, model.total));
-        return Widgets.column(
-                Widgets.row(search, active, archived,
-                        Widgets.button("Registrar paciente", register, "primario")),
+        Tables.column(table, "Edad", 70, model::age);
+        // Notes arrive in P7.
+        Tables.column(table, "Última consulta", 160, patient -> "—");
+        Tables.drawn(table, "Acción", 150, patient ->
+                patient.state() == Patients.State.ARCHIVED ? null
+                        : Widgets.button("+ Agendar cita", schedule.apply(patient.id()),
+                                "enlace"));
+
+        return Widgets.scroll(Widgets.column(
+                Widgets.row(totals, gap,
+                        Widgets.button("+ Nuevo paciente", register, "primario")),
+                Widgets.row(search, filter, pages),
                 Widgets.bound(model.error, "error"),
-                table,
-                Widgets.row(Widgets.button("Anterior", model::previous),
-                        Widgets.button("Siguiente", model::next), pages));
+                table));
     }
 
-    private static TableColumn<Patients.Patient, String> column(String title, double width,
-            Function<Patients.Patient, String> value) {
-        TableColumn<Patients.Patient, String> column = new TableColumn<>(title);
-        column.setPrefWidth(width);
-        column.setSortable(false);
-        column.setCellValueFactory(
-                cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        return column;
+    // Numbers of page as buttons, the current one filled.
+    private static void showPages(PatientsModel model, HBox pages) {
+        pages.getChildren().clear();
+        int current = model.page.get();
+        Button before = Widgets.button("◂", model::previous);
+        before.setAccessibleText("Página anterior");
+        before.setDisable(current == 0);
+        pages.getChildren().add(before);
+        for (int number : PatientsModel.numbers(current, model.pages())) {
+            Button button = Widgets.button(Integer.toString(number + 1),
+                    () -> model.goTo(number), "pagina");
+            if (number == current) {
+                button.getStyleClass().add("vista-activa");
+            }
+            pages.getChildren().add(button);
+        }
+        Button after = Widgets.button("▸", model::next);
+        after.setAccessibleText("Página siguiente");
+        after.setDisable(current + 1 >= model.pages());
+        pages.getChildren().add(after);
     }
 
     public static Node form(PatientFormModel model, ObservableBooleanValue busy, Overlay overlay,

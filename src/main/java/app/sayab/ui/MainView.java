@@ -17,6 +17,7 @@ import app.sayab.ui.patients.PatientRecordModel;
 import app.sayab.ui.patients.PatientViews;
 import app.sayab.ui.patients.PatientsModel;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -168,21 +169,24 @@ public final class MainView {
 
     public void showHome() {
         HomeModel model = new HomeModel(context);
-        page("Inicio", home, HomeView.of(model, this::showDetail, this::showRecord));
+        page("Inicio", home, HomeView.of(model, new HomeView.Actions(this::showDetail,
+                this::showRecord, () -> showSchedule(soon()), this::showRegistration,
+                overlay)));
         reload = model::load;
         model.load();
     }
 
     public void showPatients() {
         page("Pacientes", patients,
-                PatientViews.list(list, this::showRecord, this::showRegistration));
+                PatientViews.list(list, this::showRecord, this::showRegistration,
+                        id -> () -> showScheduleFor(id)));
         reload = list::load;
         list.load();
     }
 
     public void showRegistration() {
         PatientFormModel model = new PatientFormModel(context, id -> showRecord(id));
-        page("Registrar paciente", patients, PatientViews.form(model,
+        page("Nuevo paciente", patients, PatientViews.form(model,
                 context.worker().busyProperty(), overlay, () -> leave(this::showPatients)));
         work(model);
     }
@@ -211,7 +215,21 @@ public final class MainView {
         week.load();
     }
 
+    // The next time of ten in ten minutes.
+    private LocalDateTime soon() {
+        LocalDateTime now = LocalDateTime.now(context.clock()).truncatedTo(ChronoUnit.MINUTES);
+        return now.plusMinutes((10 - now.getMinute() % 10) % 10);
+    }
+
     public void showSchedule(LocalDateTime start) {
+        schedule(start);
+    }
+
+    public void showScheduleFor(long patientId) {
+        schedule(soon()).choose(patientId);
+    }
+
+    private ScheduleModel schedule(LocalDateTime start) {
         Unsaved before = pageWork;
         Runnable close = () -> {
             overlay.close();
@@ -223,6 +241,7 @@ public final class MainView {
         });
         AgendaDialogs.schedule(model, overlay, context.worker().busyProperty(), close);
         work(model);
+        return model;
     }
 
     public void showDetail(long appointmentId) {
