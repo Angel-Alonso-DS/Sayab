@@ -235,6 +235,22 @@ final class UiDriver implements AutoCloseable {
         clickOn("velo", 0, 2, 2);
     }
 
+    boolean disabled(String button) {
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof Button b && button.equals(b.getText()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No button " + button))
+                .isDisabled());
+    }
+
+    /** Wrong passwords on the login screen until it asks to wait. */
+    void failUntilAskedToWait() {
+        for (int i = 0; i < 10 && !text().contains("Demasiados intentos"); i++) {
+            type(1, "contraseña equivocada");
+            click("Entrar");
+        }
+    }
+
     long count(String styleClass) {
         return fx(() -> nodes().stream()
                 .filter(node -> node.getStyleClass().contains(styleClass))

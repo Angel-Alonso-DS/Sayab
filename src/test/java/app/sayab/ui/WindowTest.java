@@ -135,6 +135,23 @@ class WindowTest {
     }
 
     @Test
+    void p6b08WhileAskedToWaitOnlyTheWaitIsSaidAndEnteringIsOff() {
+        install();
+        ui.click("Cerrar sesión");
+        ui.failUntilAskedToWait();
+
+        String text = ui.text();
+        assertTrue(text.contains("Demasiados intentos"), text);
+        assertFalse(text.contains("incorrect"), text);
+        assertTrue(ui.disabled("Entrar"));
+
+        ui.clock.advance(Duration.ofHours(1));
+        ui.run(() -> { });
+        ui.click("¿Olvidó su contraseña?");
+        ui.click("Atrás");
+    }
+
+    @Test
     void p6b07EscAndAClickOutsideCloseNoticesButNotConfirmations() {
         install();
         ui.fillWithMadeUpData();
@@ -170,7 +187,7 @@ class WindowTest {
         ui.click("+ Agendar cita");
         ui.choose("Paciente nuevo");
         ui.run(() -> { });
-        ui.type(1, "Nombre A Medias");
+        ui.type(2, "Nombre A Medias");
         ui.escape();
         assertTrue(ui.text().contains("¿Descartar los cambios?"), ui.text());
         ui.escape();
@@ -196,12 +213,28 @@ class WindowTest {
     }
 
     @Test
+    void p6b06ChoosingWhatWasSearchedMarksItInTheGrid() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        assertEquals(0, ui.count("cita-resaltada"));
+
+        ui.type(0, "Borrador");
+        String found = ui.text().lines()
+                .filter(line -> line.startsWith("Borrador Prueba, Paciente, "))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(ui.text()));
+        ui.click(found);
+        assertEquals(1, ui.count("cita-resaltada"));
+    }
+
+    @Test
     void p6b06TodayAndTheTimeAreMarkedOnlyInTheCurrentWeek() {
         install();
         ui.click("Agenda");
         assertEquals(1, ui.count("columna-hoy"));
         assertEquals(1, ui.count("linea-ahora"));
-        ui.click("Siguiente ›");
+        ui.click("▸");
         assertEquals(0, ui.count("columna-hoy"));
         assertEquals(0, ui.count("linea-ahora"));
     }

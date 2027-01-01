@@ -97,6 +97,8 @@ public final class Screenshots {
         shot("06-pacientes");
         ui.click("+ Nuevo paciente");
         shot("07-registrar-paciente");
+        ui.click("Guardar paciente");
+        shot("07b-faltan-datos");
         ui.run(() -> ui.shell.main().showRecord(patient));
         shot("08-resumen-del-paciente");
         long incomplete = ui.onWorkerCreateIncomplete("Paciente Incompleta", "555-000-0099");
@@ -106,9 +108,12 @@ public final class Screenshots {
         shot("08c-completar-datos");
         ui.click("Agenda");
         shot("09-agenda-semana");
-        ui.choose("Día");
+        ui.click("Día");
         shot("09b-agenda-dia");
-        ui.choose("Semana");
+        ui.click("Semana");
+        ui.type(0, "Prueba");
+        shot("09c-agenda-busqueda");
+        ui.type(0, "");
         ui.run(() -> ui.shell.main().showDetail(appointment));
         shot("10-detalle-de-cita");
         ui.click("Cerrar");
@@ -131,6 +136,9 @@ public final class Screenshots {
         shot("13-inicio-de-sesion");
         ui.click("¿Olvidó su contraseña?");
         shot("14-recuperar-acceso");
+        ui.click("Atrás");
+        ui.failUntilAskedToWait();
+        shot("15-espera-por-intentos");
     }
 
     private static void delete(Path directory) throws IOException {

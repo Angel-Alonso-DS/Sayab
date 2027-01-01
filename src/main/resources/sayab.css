@@ -173,6 +173,8 @@
 }
 .contenedor { -fx-padding: 18px 22px; }
 .tarjeta { -fx-padding: 24px; }
+/* So that the scroll bar does not lie over what is at the right. */
+.pagina-con-barra { -fx-padding: 0 12px 0 0; }
 .aviso {
     -fx-background-color: -sayab-fila-hover;
     -fx-background-radius: 14px;
@@ -204,6 +206,52 @@
 
 /* Agenda */
 .rejilla { -fx-background-color: -sayab-fondo; }
+.rejilla-marco {
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 2px;
+}
+.cabecera { -fx-border-color: -sayab-primario; -fx-border-width: 0 0 2px 0; }
+.desplazable, .desplazable > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
+.dia-cabecera { -fx-fill: -sayab-primario; }
+.barra-agenda { -fx-alignment: center-left; }
+.rango { -fx-fill: -sayab-primario; }
+.button.flecha, .button.dia, .button.renglon {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-weight: normal;
+}
+.button.flecha { -fx-font-size: 16px; -fx-padding: 2px 8px; }
+.minicalendario {
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 4px;
+    -fx-vgap: 1px;
+}
+.dia-nombre { -fx-text-fill: -sayab-primario; -fx-font-size: 13px; }
+.button.dia { -fx-text-fill: -sayab-texto; -fx-font-size: 13px; -fx-padding: 2px 0; }
+.button.dia:hover { -fx-background-color: -sayab-fila-hover; }
+.button.dia.hoy { -fx-border-color: -sayab-acento; }
+.button.dia.elegido { -fx-background-color: -sayab-primario; -fx-text-fill: -sayab-fondo; }
+.button.renglon {
+    -fx-text-fill: -sayab-texto;
+    -fx-alignment: center-left;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-color: transparent transparent -sayab-borde transparent;
+    -fx-border-width: 0 0 2px 0;
+    -fx-padding: 7px 12px;
+}
+.button.renglon:hover { -fx-background-color: -sayab-fila-hover; }
+.button.dia:focus-visible, .button.flecha:focus-visible, .button.renglon:focus-visible {
+    -fx-border-color: -sayab-primario;
+    -fx-border-width: 2px;
+}
+.button.dia.elegido:focus-visible { -fx-background-color: -sayab-primario; }
+.resultados { -fx-border-color: -sayab-borde; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 4px; }
+.cita.cita-resaltada, .cita:focus-visible { -fx-border-color: -sayab-texto; -fx-border-width: 3px; -fx-border-style: solid; }
 .linea { -fx-stroke: -sayab-borde; }
 .hueco-hora { -fx-fill: -sayab-texto-secundario; }
 .cita { -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-padding: 2px 6px; -fx-cursor: hand; }
@@ -216,6 +264,7 @@
 .cita-cancelada .texto-cita .text { -fx-strikethrough: true; }
 .cita-cancelada .texto-franja { -fx-fill: -sayab-cita-cancelada-texto; -fx-strikethrough: true; }
 .cita-estrecha { -fx-padding: 0; -fx-alignment: center; }
+.cita .texto-cita { -fx-font-size: 13px; }
 .cita-estrecha .texto-franja { -fx-font-size: 13px; }
 .cita-ausente { -fx-background-color: -sayab-cita-ausente-fondo; }
 .cita-ausente .texto-cita { -fx-text-fill: -sayab-cita-ausente-texto; }

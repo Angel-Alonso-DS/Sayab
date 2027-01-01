@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -20,6 +21,9 @@ public final class Formats {
     // Day and month may be typed with one digit; 31/02 is refused, not moved.
     private static final DateTimeFormatter TYPED =
             DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final List<String> MONTHS = List.of("Enero", "Febrero", "Marzo", "Abril",
+            "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre",
+            "Diciembre");
     private static final List<String> DAYS =
             List.of("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -53,6 +57,11 @@ public final class Formats {
 
     public static String time(LocalTime time) {
         return TIME.format(time);
+    }
+
+    /** As in "Diciembre 2026". */
+    public static String month(YearMonth month) {
+        return MONTHS.get(month.getMonthValue() - 1) + " " + month.getYear();
     }
 
     public static String dayName(LocalDate date) {

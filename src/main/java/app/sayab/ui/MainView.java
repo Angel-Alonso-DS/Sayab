@@ -44,6 +44,7 @@ public final class MainView {
     private final Button agenda;
     private final PatientsModel list;
     private final AgendaModel week;
+    private final AgendaView agendaView;
     private final StackPane root;
     /** The unsaved work of the page, to give back when a dialog closes. */
     private Unsaved pageWork;
@@ -56,6 +57,7 @@ public final class MainView {
         this.controller = controller;
         this.list = new PatientsModel(context);
         this.week = new AgendaModel(context);
+        this.agendaView = new AgendaView(week, this::showSchedule, this::showDetail);
         home = entry("Inicio", Icons.HOME, () -> leave(this::showHome));
         patients = entry("Pacientes", Icons.PATIENTS, () -> leave(this::showPatients));
         agenda = entry("Agenda", Icons.AGENDA, () -> leave(this::showAgenda));
@@ -208,9 +210,8 @@ public final class MainView {
     }
 
     public void showAgenda() {
-        AgendaView view = new AgendaView(week, this::showSchedule, this::showDetail);
-        page("Agenda", agenda, view.node());
-        clock = view::tick;
+        page("Agenda", agenda, agendaView.node());
+        clock = agendaView::tick;
         reload = week::load;
         week.load();
     }

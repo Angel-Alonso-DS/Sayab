@@ -2,6 +2,7 @@ package app.sayab.ui.agenda;
 
 import app.sayab.clinic.Appointments;
 import app.sayab.clinic.Clinic;
+import app.sayab.clinic.Patients;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
 import app.sayab.ui.common.Formats;
@@ -9,18 +10,24 @@ import app.sayab.ui.common.Labels;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.LongProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 
-/** The week or the day on screen (P-16). */
+/** The week or the day on screen (P-16), with its side panel and the search. */
 public final class AgendaModel {
 
     /** The grid and the name of the patient of each appointment in it. */
@@ -32,18 +39,43 @@ public final class AgendaModel {
         }
     }
 
+    /** An appointment named in a list: of today, or found by the search. */
+    public record Entry(long appointmentId, LocalDateTime start, String name) {
+
+        @Override
+        public String toString() {
+            return "Entry " + appointmentId;
+        }
+    }
+
+    /** How many patients a search looks into. */
+    private static final int SEARCHED = 8;
+
     public final BooleanProperty weekly = new SimpleBooleanProperty(true);
     public final ObjectProperty<LocalDate> anchor = new SimpleObjectProperty<>();
+    /** The month of the small calendar. */
+    public final ObjectProperty<YearMonth> month = new SimpleObjectProperty<>();
     public final ObjectProperty<Shown> shown = new SimpleObjectProperty<>();
+    public final ObservableList<Entry> todays = FXCollections.observableArrayList();
+    public final StringProperty query = new SimpleStringProperty("");
+    /** The pending appointments of the patients that match the query. */
+    public final ObservableList<Entry> found = FXCollections.observableArrayList();
+    public final BooleanProperty nothingFound = new SimpleBooleanProperty();
+    /** The appointment that was searched for; 0 for none. */
+    public final LongProperty highlighted = new SimpleLongProperty();
     public final StringProperty error = new SimpleStringProperty();
 
     private final AppContext context;
     private int latest;
+    private int latestSearch;
 
     public AgendaModel(AppContext context) {
         this.context = context;
         anchor.set(LocalDate.now(context.clock()));
+        month.set(YearMonth.from(anchor.get()));
+        anchor.addListener((observed, old, now) -> month.set(YearMonth.from(now)));
         weekly.addListener((observed, old, now) -> load());
+        query.addListener((observed, old, now) -> search());
     }
 
     /** By the clock of the application, which the tests set. */
@@ -77,13 +109,72 @@ public final class AgendaModel {
     }
 
     private void move(int steps) {
-        anchor.set(anchor.get().plusDays(steps * (long) days()));
-        load();
+        pick(anchor.get().plusDays(steps * (long) days()));
     }
 
     public void today() {
-        anchor.set(LocalDate.now(context.clock()));
+        pick(LocalDate.now(context.clock()));
+    }
+
+    /** Takes the grid to the week or the day of that date. */
+    public void pick(LocalDate day) {
+        highlighted.set(0);
+        anchor.set(day);
         load();
+    }
+
+    public void thisWeek() {
+        highlighted.set(0);
+        anchor.set(LocalDate.now(context.clock()));
+        if (weekly.get()) {
+            load();
+        } else {
+            // Loads by itself.
+            weekly.set(true);
+        }
+    }
+
+    public void previousMonth() {
+        month.set(month.get().minusMonths(1));
+    }
+
+    public void nextMonth() {
+        month.set(month.get().plusMonths(1));
+    }
+
+    /** Takes the grid to an appointment found and marks it. */
+    public void choose(Entry entry) {
+        query.set("");
+        highlighted.set(entry.appointmentId());
+        anchor.set(entry.start().toLocalDate());
+        load();
+    }
+
+    private void search() {
+        String text = query.get();
+        int request = ++latestSearch;
+        nothingFound.set(false);
+        if (text.isBlank()) {
+            found.clear();
+            return;
+        }
+        context.worker().run(() -> {
+            Clinic clinic = context.clinic();
+            return clinic.patients().search(text, Patients.Filter.ACTIVE, 0, SEARCHED)
+                    .patients().stream()
+                    .flatMap(patient -> clinic.appointments().pendingOf(patient.id()).stream()
+                            .map(a -> new Entry(a.id(), a.start(), Labels.name(patient.data()))))
+                    .sorted(Comparator.comparing(Entry::start))
+                    .toList();
+        }, result -> {
+            if (request == latestSearch) {
+                found.setAll(result);
+                nothingFound.set(result.isEmpty());
+            }
+        }, failure -> error.set(Messages.of(failure)));
+    }
+
+    private record Loaded(Shown shown, List<Entry> todays) {
     }
 
     public void load() {
@@ -92,19 +183,28 @@ public final class AgendaModel {
         int request = ++latest;
         context.worker().run(() -> {
             Clinic clinic = context.clinic();
-            List<Appointments.Appointment> found = days == 7
+            List<Appointments.Appointment> wanted = days == 7
                     ? clinic.appointments().inWeek(first) : clinic.appointments().onDay(first);
             Map<Long, String> names = new HashMap<>();
-            for (Appointments.Appointment appointment : found) {
-                names.put(appointment.id(), Labels.name(
-                        clinic.patients().find(appointment.patientId()).data()));
+            for (Appointments.Appointment appointment : wanted) {
+                names.put(appointment.id(), name(clinic, appointment.patientId()));
             }
-            return new Shown(AgendaLayout.layout(found, first, days), names);
-        }, result -> {
+            List<Entry> today = clinic.appointments().today().stream()
+                    .filter(a -> a.status() != Appointments.Status.CANCELLED)
+                    .map(a -> new Entry(a.id(), a.start(), name(clinic, a.patientId())))
+                    .toList();
+            return new Loaded(
+                    new Shown(AgendaLayout.layout(wanted, first, days), names), today);
+        }, loaded -> {
             if (request == latest) {
-                shown.set(result);
+                todays.setAll(loaded.todays());
+                shown.set(loaded.shown());
                 error.set(null);
             }
         }, failure -> error.set(Messages.of(failure)));
+    }
+
+    private static String name(Clinic clinic, long patientId) {
+        return Labels.name(clinic.patients().find(patientId).data());
     }
 }

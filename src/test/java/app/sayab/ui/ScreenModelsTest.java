@@ -18,6 +18,7 @@ import app.sayab.ui.patients.PatientsModel;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -351,6 +352,57 @@ class ScreenModelsTest extends ModelTestBase {
         settle();
         assertEquals(1, agenda.shown.get().grid().days());
         assertEquals(TestData.TODAY, agenda.shown.get().grid().firstDay());
+    }
+
+    @Test
+    void p6b06TheSmallCalendarTakesToAWeekOrADay() {
+        AgendaModel agenda = new AgendaModel(context);
+        agenda.load();
+        settle();
+        agenda.nextMonth();
+        assertEquals(YearMonth.of(2027, 1), agenda.month.get());
+
+        agenda.pick(LocalDate.of(2027, 1, 14));
+        settle();
+        assertEquals(LocalDate.of(2027, 1, 11), agenda.shown.get().grid().firstDay());
+        agenda.weekly.set(false);
+        settle();
+        assertEquals(LocalDate.of(2027, 1, 14), agenda.shown.get().grid().firstDay());
+        agenda.thisWeek();
+        settle();
+        assertEquals(LocalDate.of(2026, 12, 21), agenda.shown.get().grid().firstDay());
+        assertEquals(YearMonth.of(2026, 12), agenda.month.get());
+    }
+
+    @Test
+    void p6b06TheSearchFindsPendingAppointmentsAndGoesToOne() {
+        long id = patient("Ángela Prueba", "555-000-0001");
+        long later = appointment(id, TEN.plusWeeks(2));
+        long cancelled = appointment(id, TEN.plusWeeks(3));
+        onWorkerDo(() -> context.clinic().appointments().cancel(cancelled));
+        appointment(patient("Bruno Prueba", "555-000-0002"), TEN);
+
+        AgendaModel agenda = new AgendaModel(context);
+        agenda.load();
+        settle();
+        assertEquals(1, agenda.todays.size());
+        agenda.query.set("angela");
+        settle();
+        assertEquals(1, agenda.found.size());
+        agenda.choose(agenda.found.getFirst());
+        settle();
+
+        assertEquals(later, agenda.highlighted.get());
+        assertEquals(TestData.TODAY.plusWeeks(2), agenda.anchor.get());
+        assertEquals("", agenda.query.get());
+        assertTrue(agenda.found.isEmpty());
+        agenda.next();
+        settle();
+        assertEquals(0, agenda.highlighted.get());
+
+        agenda.query.set("Nadie");
+        settle();
+        assertTrue(agenda.nothingFound.get());
     }
 
     @Test
