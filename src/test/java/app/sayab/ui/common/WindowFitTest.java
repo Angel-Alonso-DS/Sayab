@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 /** The usable areas leave out a Windows task bar of 48 px at 100 %. */
 class WindowFitTest {
 
+    // The design is taller than the area: restored, the window takes all of it.
     @Test
     void aScreenOf1366x768At100Percent() {
         assertEquals(new WindowFit(true, 0, 0, 1366, 720, 1200, 640),
@@ -22,6 +23,14 @@ class WindowFitTest {
     }
 
     @Test
+    void aScreenWhereTheDesignFitsRestoresToItCentred() {
+        assertEquals(new WindowFit(true, 320, 104, 1280, 832, 1200, 640),
+                WindowFit.of(0, 0, 1920, 1040));
+        assertEquals(new WindowFit(true, 0, 0, 1280, 832, 1200, 640),
+                WindowFit.of(0, 0, 1280, 832));
+    }
+
+    @Test
     void aScreenSmallerThanTheMinimumLowersIt() {
         assertEquals(new WindowFit(false, 0, 0, 1024, 552, 1024, 552),
                 WindowFit.of(0, 0, 1024, 552));
@@ -29,8 +38,8 @@ class WindowFitTest {
 
     // A task bar at the left or at the top moves the usable area.
     @Test
-    void theWindowStartsWhereTheUsableAreaDoes() {
-        assertEquals(new WindowFit(true, 72, 40, 1848, 1040, 1200, 640),
+    void theWindowIsCentredInTheUsableArea() {
+        assertEquals(new WindowFit(true, 356, 144, 1280, 832, 1200, 640),
                 WindowFit.of(72, 40, 1848, 1040));
     }
 

@@ -91,6 +91,9 @@ final class UiDriver implements AutoCloseable {
             context = new AppContext(worker, folders, clock);
             shell = new Shell(new Stage(), context, prototype, fit);
             shell.show();
+            // The tests and the pictures are of a window of the size given, not of the screen
+            // there is none of.
+            ((Stage) shell.scene().getWindow()).setMaximized(false);
             shell.begin();
             return null;
         });

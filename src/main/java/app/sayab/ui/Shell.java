@@ -60,15 +60,15 @@ public final class Shell {
         Theme.style(scene);
         stage.setTitle(prototype ? "Sayab (prototipo)" : "Sayab");
         stage.setScene(scene);
-        // The window, title bar included, over the usable area.
+        // Where it goes when restored; it opens maximized.
         stage.setX(fit.x());
         stage.setY(fit.y());
         stage.setWidth(fit.width());
         stage.setHeight(fit.height());
         stage.setMinWidth(fit.minWidth());
         stage.setMinHeight(fit.minHeight());
+        stage.setMaximized(true);
         if (!fit.fits()) {
-            stage.setMaximized(true);
             global.ask("Pantalla pequeña", "Sayab necesita al menos 1200 × 640. Algunas partes"
                     + " pueden no verse. Reduzca la escala en Configuración → Pantalla.",
                     new app.sayab.ui.common.Overlay.Choice("Entendido", () -> { }));
