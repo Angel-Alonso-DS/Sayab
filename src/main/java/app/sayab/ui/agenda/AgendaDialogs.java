@@ -43,13 +43,9 @@ public final class AgendaDialogs {
         matches.setPrefHeight(120);
         var hint = Widgets.label("", "secundario");
         // Nothing while a search is on its way.
-        hint.textProperty().bind(Bindings.createStringBinding(() -> {
-            if (model.query.get().isBlank()) {
-                return "Escriba el nombre o el teléfono del paciente.";
-            }
-            return model.noMatch.get() ? "Ningún paciente coincide con la búsqueda. Elija"
-                    + " «Paciente nuevo» para registrarlo." : "";
-        }, model.query, model.noMatch));
+        hint.textProperty().bind(Bindings.createStringBinding(() -> model.query.get().isBlank()
+                ? "Escriba el nombre o el teléfono del paciente." : model.noMatch.get(),
+                model.query, model.noMatch));
         hint.setWrapText(true);
         hint.setTextAlignment(TextAlignment.CENTER);
         matches.setPlaceholder(hint);

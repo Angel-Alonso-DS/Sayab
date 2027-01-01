@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
@@ -36,8 +37,8 @@ public final class ScheduleModel implements Unsaved {
     public final BooleanProperty newPatient = new SimpleBooleanProperty();
     public final StringProperty query = new SimpleStringProperty("");
     public final ObservableList<Patients.Patient> matches = FXCollections.observableArrayList();
-    /** A search has come back without anyone. */
-    public final BooleanProperty noMatch = new SimpleBooleanProperty();
+    /** Why a search came back without an active patient; empty while there is nothing to say. */
+    public final StringProperty noMatch = new SimpleStringProperty("");
     public final ObjectProperty<Patients.Patient> selected = new SimpleObjectProperty<>();
     public final StringProperty name = new SimpleStringProperty("");
     public final StringProperty phone = new SimpleStringProperty("");
@@ -57,7 +58,10 @@ public final class ScheduleModel implements Unsaved {
         this.scheduled = scheduled;
         date.set(start.toLocalDate());
         time.set(start.toLocalTime());
-        query.addListener((observed, old, text) -> search(text));
+        query.addListener((observed, old, text) -> {
+            invalid.remove(Field.PATIENT);
+            search(text);
+        });
         day.text.addListener((observed, old, now) -> invalid.remove(Field.DATE));
         clock.text.addListener((observed, old, now) -> invalid.remove(Field.TIME));
         selected.addListener((observed, old, now) -> invalid.remove(Field.PATIENT));
@@ -73,20 +77,44 @@ public final class ScheduleModel implements Unsaved {
         }, this::fail);
     }
 
+    private record Found(List<Patients.Patient> active, Patients.Page archived) {
+    }
+
     private void search(String text) {
         int request = ++latest;
-        noMatch.set(false);
+        noMatch.set("");
         if (text.isBlank()) {
             matches.clear();
             return;
         }
-        context.worker().run(() -> context.clinic().patients()
-                .search(text, Patients.Filter.ACTIVE, 0, 8), found -> {
-                    if (request == latest) {
-                        matches.setAll(found.patients());
-                        noMatch.set(found.patients().isEmpty());
-                    }
-                }, this::fail);
+        context.worker().run(() -> {
+            Patients patients = context.clinic().patients();
+            List<Patients.Patient> active =
+                    patients.search(text, Patients.Filter.ACTIVE, 0, 8).patients();
+            // The archived ones are only looked for to say why there is nobody to choose.
+            return new Found(active, active.isEmpty()
+                    ? patients.search(text, Patients.Filter.ARCHIVED, 0, 1) : null);
+        }, found -> {
+            if (request == latest) {
+                matches.setAll(found.active());
+                if (found.archived() != null) {
+                    noMatch.set(whyNobody(found.archived()));
+                }
+            }
+        }, this::fail);
+    }
+
+    private static String whyNobody(Patients.Page archived) {
+        if (archived.total() == 0) {
+            return "Ningún paciente coincide con la búsqueda. Elija «Paciente nuevo» para"
+                    + " registrarlo.";
+        }
+        if (archived.total() == 1) {
+            return Labels.name(archived.patients().getFirst().data()) + " está archivado."
+                    + " Desarchívelo en Pacientes para agendarle una cita.";
+        }
+        return "Hay pacientes archivados con ese nombre. Desarchive el que busca en Pacientes"
+                + " para agendarle una cita.";
     }
 
     @Override

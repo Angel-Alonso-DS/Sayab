@@ -255,6 +255,70 @@ class ControlsTest {
         assertTrue(ui.text().contains(hint), ui.text());
     }
 
+    private void archive(long id) {
+        ui.onWorker(() -> {
+            ui.contextForTests().clinic().patients().archive(id, false);
+            return null;
+        });
+    }
+
+    private void searchInANewAppointment(String text) {
+        ui.click("Agenda");
+        ui.click("+ Agendar cita");
+        ui.type(3, text);
+    }
+
+    @Test
+    void aSearchThatMatchesOneArchivedPatientNamesThem() {
+        install();
+        List<Long> ids = patientsToSearch(2);
+        archive(ids.getFirst());
+        searchInANewAppointment("Buscada 01");
+        assertTrue(ui.text().contains("Buscada 01 está archivado. Desarchívelo en Pacientes"
+                + " para agendarle una cita."), ui.text());
+        assertFalse(ui.text().contains("Paciente nuevo» para registrarlo"), ui.text());
+        // With an active one that matches, nothing is said of the archived.
+        ui.type(3, "Buscada");
+        assertFalse(ui.text().contains("archivado"), ui.text());
+    }
+
+    @Test
+    void aSearchThatMatchesSeveralArchivedPatientsSaysSo() {
+        install();
+        patientsToSearch(2).forEach(this::archive);
+        searchInANewAppointment("Buscada");
+        assertTrue(ui.text().contains("Hay pacientes archivados con ese nombre. Desarchive el"
+                + " que busca en Pacientes para agendarle una cita."), ui.text());
+    }
+
+    @Test
+    void aSearchThatMatchesNobodyAtAllOffersANewPatient() {
+        install();
+        archive(patientsToSearch(1).getFirst());
+        searchInANewAppointment("Nadie");
+        assertTrue(ui.text().contains("Ningún paciente coincide con la búsqueda. Elija"
+                + " «Paciente nuevo» para registrarlo."), ui.text());
+        assertFalse(ui.text().contains("archivado"), ui.text());
+    }
+
+    @Test
+    void theWantOfAPatientGoesAwayOnTypingOrChoosing() {
+        install();
+        patientsToSearch(2);
+        String wanting = "Elija un paciente de la lista.";
+        searchInANewAppointment("");
+        ui.click("Agendar");
+        assertTrue(ui.text().contains(wanting), ui.text());
+        ui.type(3, "Busc");
+        assertFalse(ui.text().contains(wanting), ui.text());
+
+        ui.click("Agendar");
+        assertTrue(ui.text().contains(wanting), ui.text());
+        ListView<?> matches = ui.first(ListView.class, list -> true);
+        ui.run(() -> matches.getSelectionModel().select(0));
+        assertFalse(ui.text().contains(wanting), ui.text());
+    }
+
     @Test
     void theRingGoesBackWithTheFocusOnlyIfAKeyClosedTheDialog() {
         install();
