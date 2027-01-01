@@ -8,8 +8,6 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 **De D-046 y D-047**
 
-- **La búsqueda de la Agenda solo mira los primeros 8 pacientes que coinciden** (por apellido). Si coinciden más y el único con cita pendiente es posterior, dice «Ningún paciente con ese nombre tiene citas pendientes», y no es cierto. Ya ocurría con el texto anterior. La búsqueda también admite teléfono. Propuesta: buscar entre las citas pendientes de todos los que coinciden.
-- **Lista de activos vacía con todos los pacientes archivados:** ninguno de los tres textos aprobados aplica; conserva «Sin resultados.». Propuesta: «No hay pacientes activos.».
 - **«Complete los datos marcados en rojo.»** se aplicó al alta y a completar datos. «Agendar cita» y «Sus datos» conservan «Falta: …».
 - **Listas cerradas:** ↓ ya no cambia el valor; ↑ todavía sí. No se pidió cambiarlo.
 
@@ -103,7 +101,7 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew --offline check --rerun-tasks    BUILD SUCCESSFUL
-314 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
+317 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
 nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
@@ -274,6 +272,8 @@ Resultado informado por el usuario de la prueba anterior: el MSI se instala enci
 - **Próxima cita:** la cifra grande es la hora; «con Nombre» va a 15 px en la misma línea y un nombre largo termina en «...».
 - **Tarjetas:** nombre y cifra se solapan en la caja de línea para caber a 1280×641.
 - **Decisiones posteriores:** vacío de la búsqueda de la Agenda («Ningún paciente con ese nombre tiene citas pendientes.»); tres vacíos en Pacientes (sin pacientes, sin coincidencias, sin archivados); el código avisa que «Al terminar esta configuración ya no se vuelve a mostrar.». Cada uno con prueba en `ControlsTest`. La corrección de la fecha imposible quedó aprobada.
+- **Búsqueda de la Agenda:** mira las citas pendientes de todos los pacientes que coinciden (antes, solo de los primeros 8). Lista como máximo 8 citas, las de fecha más antigua; si hay más, lo dice en una última línea. «Sin resultados» solo cuando no hay ninguna.
+- **Pacientes:** sin activos y con archivados dice «No hay pacientes activos.»; «Sin resultados.» ya no aparece.
 - Textos comprobados contra el código: el respaldo incompleto sí se guarda; el atrasado sí se reintenta al cerrar; tras entrar con el código, este sigue valiendo.
 
 ### En Windows
@@ -281,7 +281,7 @@ Resultado informado por el usuario de la prueba anterior: el MSI se instala enci
 1. Fecha: 01012027, 1/1/27, una imposible (31022027) y salir; el calendario sigue funcionando.
 2. Lista de tipo de sangre y filtro de Pacientes: ↓, Espacio, Intro, Esc, F4 y Alt+↓.
 3. Selección y foco: recorra las tablas; abra y cierre un diálogo con el teclado.
-4. Vacíos: Pacientes sin pacientes, con una búsqueda sin coincidencias y en Archivados; búsqueda de la Agenda sin resultados.
+4. Vacíos: Pacientes sin pacientes, con una búsqueda sin coincidencias y en Archivados; búsqueda de la Agenda sin resultados, con más de 8 citas y Pacientes con todos archivados.
 5. Primer arranque: los dos pasos del código. Bloqueo: equivoque la contraseña hasta la espera.
 
 **Sin comprobar en Windows:** todo lo de esta sección.
