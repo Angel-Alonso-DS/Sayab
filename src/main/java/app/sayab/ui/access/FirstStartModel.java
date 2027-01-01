@@ -25,7 +25,7 @@ import javafx.collections.ObservableList;
 /** The first start (P-02): from scratch or restoring a backup. */
 public final class FirstStartModel {
 
-    public enum Step { CHOICE, DOCTOR, ACCOUNT, CODE, RESTORE }
+    public enum Step { CHOICE, DOCTOR, ACCOUNT, CODE, CONFIRM, RESTORE }
 
     public final ObjectProperty<Step> step = new SimpleObjectProperty<>(Step.CHOICE);
     public final StringProperty error = new SimpleStringProperty();
@@ -138,6 +138,16 @@ public final class FirstStartModel {
         return List.of(asked[0] + 1, asked[1] + 1);
     }
 
+    /** The code is out of sight from here on, unless gone back to. */
+    public void codeNoted() {
+        if (prepared != null) {
+            error.set(null);
+            firstGroup.set("");
+            secondGroup.set("");
+            step.set(Step.CONFIRM);
+        }
+    }
+
     /** Without the two groups there is no going on. */
     public void codeDone() {
         if (working || prepared == null) {
@@ -165,7 +175,9 @@ public final class FirstStartModel {
     public void back() {
         error.set(null);
         Step now = step.get();
-        if (now == Step.CODE) {
+        if (now == Step.CONFIRM) {
+            step.set(Step.CODE);
+        } else if (now == Step.CODE) {
             forget();
             step.set(Step.ACCOUNT);
         } else if (now == Step.ACCOUNT) {
@@ -204,9 +216,10 @@ public final class FirstStartModel {
         }
         Path file = backupFile.get();
         if (file == null || secret.get().isBlank()) {
-            error.set(file == null ? secret.get().isBlank()
-                    ? "Falta: el respaldo, la contraseña o el código."
-                    : "Falta: el respaldo." : "Falta: la contraseña o el código.");
+            String secretWanted = "su contraseña o el código de recuperación.";
+            error.set(file != null ? "Escriba " + secretWanted
+                    : secret.get().isBlank() ? "Elija un respaldo y escriba " + secretWanted
+                    : "Elija un respaldo.");
             return;
         }
         boolean byCode = withCode.get();

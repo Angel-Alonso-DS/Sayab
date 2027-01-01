@@ -154,8 +154,7 @@ public final class PatientViews {
                         "Ya hay un paciente con el mismo nombre y teléfono: "
                                 + String.join("; ", model.duplicates) + ".",
                         new Overlay.Choice("Revisar", model::review),
-                        new Overlay.Choice(model.completing()
-                                ? "Guardar de todos modos" : "Registrar de todos modos",
+                        new Overlay.Choice("Guardar de todos modos",
                                 model::saveDespiteDuplicates));
             }
         });

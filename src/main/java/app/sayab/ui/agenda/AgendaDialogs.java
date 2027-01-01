@@ -100,7 +100,7 @@ public final class AgendaDialogs {
                             model.review();
                             reopen[0].run();
                         }),
-                        new Overlay.Choice("Registrar de todos modos", () -> {
+                        new Overlay.Choice("Agendar de todos modos", () -> {
                             reopen[0].run();
                             model.saveDespiteDuplicates();
                         }));
@@ -136,13 +136,14 @@ public final class AgendaDialogs {
             if (model.pending()) {
                 var reschedule = Widgets.button("Reprogramar", model::reschedule);
                 var cancel = Widgets.button("Cancelar cita", () -> confirm(overlay, reopen[0],
-                        "Cancelar la cita", "El horario queda libre.", model::cancel),
-                        "peligro");
+                        "¿Cancelar la cita?", "El horario queda libre.", "Cancelar la cita",
+                        model::cancel), "peligro");
                 var missed = Widgets.button("No se presentó", () -> confirm(overlay, reopen[0],
-                        "No se presentó", "Después no se puede cambiar.", model::markMissed));
+                        "¿Marcar que no se presentó?", "Después no se puede cambiar.",
+                        "Marcar que no se presentó", model::markMissed));
                 var done = Widgets.button("Realizada", () -> confirm(overlay, reopen[0],
-                        "Marcar como realizada", "Después no se puede cambiar.",
-                        model::markDone));
+                        "¿Marcar como realizada?", "Después no se puede cambiar.",
+                        "Marcar como realizada", model::markDone));
                 for (var button : new javafx.scene.control.Button[] {
                     reschedule, cancel, missed, done}) {
                     button.disableProperty().bind(busy);
@@ -178,10 +179,10 @@ public final class AgendaDialogs {
     }
 
     private static void confirm(Overlay overlay, Runnable reopen, String title, String text,
-            Runnable action) {
+            String verb, Runnable action) {
         overlay.ask(title, text,
                 new Overlay.Choice("Volver", reopen),
-                new Overlay.Choice("Confirmar", () -> {
+                new Overlay.Choice(verb, () -> {
                     reopen.run();
                     action.run();
                 }));

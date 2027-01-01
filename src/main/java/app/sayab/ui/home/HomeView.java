@@ -8,6 +8,7 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
@@ -65,12 +66,12 @@ public final class HomeView {
         HBox.setHgrow(visits, Priority.ALWAYS);
         visits.setMinWidth(0);
 
-        Button drafts = indicator("Notas por cerrar",
+        Button drafts = openable("Notas por cerrar",
                 Bindings.size(model.drafts).asString(), () -> showDrafts(model, actions));
         VBox indicators = new VBox(2,
-                indicator("Próxima cita", model.next, null),
-                indicator("Citas pendientes", model.pending.asString(), null),
-                indicator("Citas de hoy", model.visits.asString(), null),
+                nextCard(model.next),
+                card("Citas pendientes", model.pending.asString()),
+                card("Citas de hoy", model.visits.asString()),
                 drafts);
         indicators.setMinWidth(190);
         indicators.setPrefWidth(190);
@@ -93,32 +94,72 @@ public final class HomeView {
         return Widgets.row(Widgets.label(title, "subtitulo", "seccion"), gap, action);
     }
 
-    // With nothing to open it is only a card.
-    private static Button indicator(String title, ObservableValue<String> value,
-            Runnable action) {
-        // The name, above and smaller than what it counts.
-        Button card = Widgets.button("", action == null ? () -> { } : action, "indicadora");
-        card.textProperty().bind(value);
-        card.setGraphic(new Label(title));
-        card.setContentDisplay(ContentDisplay.TOP);
-        // The line of Baloo 2 has room to spare below its letters.
-        card.setGraphicTextGap(-3);
+    // The only card that opens something is a button.
+    private static Button openable(String title, ObservableValue<String> value, Runnable action) {
+        Button card = Widgets.button("", action, "indicadora");
+        card.setGraphic(face(title, figure(value)));
+        card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         card.accessibleTextProperty().bind(value.map(text -> title + ": " + text));
         card.setAlignment(Pos.CENTER);
-        card.setMaxWidth(Double.MAX_VALUE);
         card.setMinWidth(0);
-        // The column is short of room before the cards are: they keep both lines.
-        // One line each, and a long name ends in "...": a second line would not fit. The table
-        // beside it has the name in full.
+        shared(card);
+        return card;
+    }
+
+    private static VBox card(String title, ObservableValue<String> value) {
+        return still(title, value, face(title, figure(value)));
+    }
+
+    // "10:00 con Nombre": the time is the figure, and a long name ends in "...". What says that
+    // there is no appointment left has no figure.
+    private static VBox nextCard(ObservableValue<String> next) {
+        Label time = figure(next.map(text -> timed(text) ? text.substring(0, 5) : ""));
+        Label rest = new Label();
+        rest.textProperty().bind(next.map(text -> timed(text) ? text.substring(6) : text));
+        time.managedProperty().bind(time.textProperty().isNotEmpty());
+        time.setMinWidth(Region.USE_PREF_SIZE);
+        HBox line = new HBox(5, time, rest);
+        line.setAlignment(Pos.BASELINE_CENTER);
+        return still("Próxima cita", next, face("Próxima cita", line));
+    }
+
+    private static boolean timed(String text) {
+        return text.matches("\\d\\d:\\d\\d .*");
+    }
+
+    // With nothing to open it is no button: it only holds what it says.
+    private static VBox still(String title, ObservableValue<String> value, VBox face) {
+        VBox card = new VBox(face);
+        card.getStyleClass().add("indicadora");
+        card.setAlignment(Pos.CENTER);
+        card.setAccessibleRole(AccessibleRole.TEXT);
+        card.accessibleTextProperty().bind(value.map(text -> title + ": " + text));
+        shared(card);
+        return card;
+    }
+
+    // The four share the height of the day beside them, up to a size that is still a card.
+    private static void shared(Region card) {
         card.setMinHeight(Region.USE_PREF_SIZE);
-        // The four share the height of the day beside them, up to a size that is still a card.
+        card.setMaxWidth(Double.MAX_VALUE);
         card.setMaxHeight(TALLEST_CARD);
         VBox.setVgrow(card, Priority.ALWAYS);
-        if (action == null) {
-            card.setFocusTraversable(false);
-            card.setMouseTransparent(true);
-        }
-        return card;
+    }
+
+    private static Label figure(ObservableValue<String> value) {
+        Label figure = new Label();
+        figure.textProperty().bind(value);
+        figure.getStyleClass().add("cifra");
+        return figure;
+    }
+
+    // The name over what it counts. The lines of the fonts have room to spare: they overlap.
+    private static VBox face(String title, Node value) {
+        Label name = new Label(title);
+        name.getStyleClass().add("secundario");
+        VBox face = new VBox(-9, name, value);
+        face.setAlignment(Pos.CENTER);
+        return face;
     }
 
     private static void showNotices(HomeModel model, VBox notices) {

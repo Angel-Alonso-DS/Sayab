@@ -681,6 +681,7 @@ final class UiDriver implements AutoCloseable {
     }
 
     void confirmCode(String code) {
+        click("Ya lo anoté");
         String[] groups = code.split("-");
         String screen = text();
         int box = 0;
@@ -772,6 +773,43 @@ final class UiDriver implements AutoCloseable {
         run(() -> shell.controller().tick());
         type(0, password);
         click("Desbloquear");
+    }
+
+    /** Keys as the platform delivers them: those held first, released in the opposite order. */
+    void keys(KeyCode... pressed) {
+        fx(() -> {
+            var robot = new javafx.scene.robot.Robot();
+            for (KeyCode key : pressed) {
+                robot.keyPress(key);
+            }
+            for (int i = pressed.length - 1; i >= 0; i--) {
+                robot.keyRelease(pressed[i]);
+            }
+            return null;
+        });
+        settle();
+        settle();
+    }
+
+    /** The first node in sight that passes, on the interface thread. */
+    <T extends Node> T first(Class<T> type, java.util.function.Predicate<T> which) {
+        return fx(() -> nodes().stream()
+                .filter(type::isInstance).map(type::cast)
+                .filter(which)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No " + type.getSimpleName())));
+    }
+
+    void focus(Node node) {
+        run(() -> {
+            shell.scene().getWindow().requestFocus();
+            node.requestFocus();
+        });
+    }
+
+    Node focusOwner() {
+        settle();
+        return fx(() -> shell.scene().getFocusOwner());
     }
 
     AppContext contextForTests() {

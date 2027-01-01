@@ -184,6 +184,9 @@ public final class AgendaView {
                         + Formats.time(entry.start()), () -> model.choose(entry), "renglon");
                 row.setMaxWidth(Double.MAX_VALUE);
                 row.setMinWidth(0);
+                if (entry.appointmentId() == model.highlighted.get()) {
+                    row.getStyleClass().add("elegido");
+                }
                 results.getChildren().add(row);
             });
             if (model.nothingFound.get()) {

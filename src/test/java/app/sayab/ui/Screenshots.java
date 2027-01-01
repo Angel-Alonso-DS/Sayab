@@ -132,6 +132,9 @@ public final class Screenshots {
         ui.click("Atrás");
         String code = ui.firstStartUpToCode("usuaria", "frase de prueba uno");
         shot("03-codigo-de-recuperacion");
+        ui.click("Ya lo anoté");
+        shot("03b-confirmar-codigo");
+        ui.click("Atrás");
         ui.confirmCode(code);
         shot("04-carpeta-de-respaldo");
         ui.click("Usar esta carpeta");
@@ -164,6 +167,9 @@ public final class Screenshots {
         ui.type(0, "");
         ui.run(() -> ui.shell.main().showDetail(appointment));
         shot("10-detalle-de-cita");
+        ui.click("Cancelar cita");
+        shot("10b-confirmar-cancelacion");
+        ui.click("Volver");
         ui.click("Cerrar");
         ui.run(() -> ui.shell.main().showSchedule(ui.clock.instant()
                 .atZone(ui.clock.getZone()).toLocalDateTime()));

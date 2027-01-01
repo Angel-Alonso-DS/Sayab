@@ -27,6 +27,8 @@ public final class Overlay {
     private final StackPane layer = new StackPane();
     private final FadeTransition fade = new FadeTransition(Duration.millis(120), layer);
     private Runnable dismissal;
+    /** What had the focus when the first dialog of those in sight was opened. */
+    private Node opener;
 
     public Overlay() {
         layer.getStyleClass().add("velo");
@@ -50,6 +52,10 @@ public final class Overlay {
         card.setMaxWidth(width);
         card.setMaxHeight(VBox.USE_PREF_SIZE);
         dismissal = dismiss;
+        // A question that gives way to the form it was about keeps the opener of the form.
+        if (!layer.isVisible() && opener == null && layer.getScene() != null) {
+            opener = layer.getScene().getFocusOwner();
+        }
         layer.getChildren().setAll(card);
         if (!layer.isVisible()) {
             layer.setVisible(true);
@@ -72,6 +78,17 @@ public final class Overlay {
         dismissal = null;
         layer.getChildren().clear();
         layer.setVisible(false);
+        // Later: another dialog may open in its place, and the page is not back until then.
+        Platform.runLater(() -> {
+            if (layer.isVisible() || opener == null) {
+                return;
+            }
+            if (opener.getScene() != null && opener.getScene() == layer.getScene()
+                    && !opener.isDisabled()) {
+                opener.requestFocus();
+            }
+            opener = null;
+        });
     }
 
     /**

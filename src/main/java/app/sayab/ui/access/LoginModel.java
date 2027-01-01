@@ -15,8 +15,8 @@ import javafx.beans.property.StringProperty;
 /** Login (P-01) and recovery with the code (RQ-33). */
 public final class LoginModel {
 
-    static final String NEW_CODE_HINT = "Entró con el código de recuperación. Conviene generar"
-            + " uno nuevo; la opción llegará en «Perfil».";
+    static final String NEW_CODE_HINT = "Entró con el código de recuperación. Cuando Perfil esté"
+            + " disponible, genere ahí un código nuevo.";
 
     public final StringProperty username = new SimpleStringProperty("");
     public final StringProperty password = new SimpleStringProperty("");

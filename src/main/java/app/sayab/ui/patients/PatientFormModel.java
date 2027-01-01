@@ -8,9 +8,9 @@ import app.sayab.ui.common.DateInput;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.LongConsumer;
 import java.util.stream.Stream;
@@ -86,36 +86,36 @@ public final class PatientFormModel implements Unsaved {
         value.addListener((observed, old, now) -> invalid.remove(field));
     }
 
-    // Marks and names only what is missing. False if the form cannot be saved yet.
+    // Marks only what is missing. False if the form cannot be saved yet.
     private boolean validate() {
         boolean all = complete.get();
         boolean badDate = all && !birth.commit();
-        Map<Field, String> missing = new LinkedHashMap<>();
+        Set<Field> missing = EnumSet.noneOf(Field.class);
         if (givenNames.get().isBlank()) {
-            missing.put(Field.GIVEN_NAMES, "nombre");
+            missing.add(Field.GIVEN_NAMES);
         }
         if (phone.get().isBlank()) {
-            missing.put(Field.PHONE, "teléfono");
+            missing.add(Field.PHONE);
         }
         if (all) {
             if (paternalSurname.get().isBlank() && maternalSurname.get().isBlank()) {
-                missing.put(Field.SURNAME, "un apellido");
+                missing.add(Field.SURNAME);
             }
             if (sex.get() == null) {
-                missing.put(Field.SEX, "sexo");
+                missing.add(Field.SEX);
             }
             if (birthDate.get() == null && !badDate) {
-                missing.put(Field.BIRTH_DATE, "fecha de nacimiento");
+                missing.add(Field.BIRTH_DATE);
             }
             if (bloodGroup.get() == null) {
-                missing.put(Field.BLOOD_GROUP, "tipo de sangre");
+                missing.add(Field.BLOOD_GROUP);
             }
         }
         invalid.clear();
-        invalid.addAll(missing.keySet());
+        invalid.addAll(missing);
         StringJoiner message = new StringJoiner(" ");
         if (!missing.isEmpty()) {
-            message.add("Falta: " + String.join(", ", missing.values()) + ".");
+            message.add("Complete los datos marcados en rojo.");
         }
         if (badDate) {
             invalid.add(Field.BIRTH_DATE);

@@ -69,8 +69,9 @@ public final class Shell {
         stage.setMinHeight(fit.minHeight());
         stage.setMaximized(true);
         if (!fit.fits()) {
-            global.ask("Pantalla pequeña", "Sayab necesita al menos 1200 × 640. Algunas partes"
-                    + " pueden no verse. Reduzca la escala en Configuración → Pantalla.",
+            global.ask("Pantalla pequeña", "Esta pantalla es pequeña para Sayab y algunas partes"
+                    + " pueden no verse. Para verlas, reduzca la escala en la Configuración de"
+                    + " Windows, en Pantalla.",
                     new app.sayab.ui.common.Overlay.Choice("Entendido", () -> { }));
         }
     }

@@ -56,6 +56,11 @@ public final class AccessViews {
                         Widgets.label("Anótelo en papel y guárdelo. Es la única forma de entrar"
                                 + " si olvida la contraseña. No se vuelve a mostrar."),
                         Widgets.bound(model.code, "codigo"),
+                        Widgets.row(Widgets.button("Atrás", model::back),
+                                Widgets.primary("Ya lo anoté", model::codeNoted, busy)));
+                case CONFIRM -> body.getChildren().setAll(
+                        Widgets.label("Código de recuperación", "titulo"),
+                        Widgets.label("Escriba estos dos grupos de su copia."),
                         Widgets.titled("Escriba el grupo " + model.askedGroups().get(0),
                                 Widgets.field(model.firstGroup)),
                         Widgets.titled("Escriba el grupo " + model.askedGroups().get(1),

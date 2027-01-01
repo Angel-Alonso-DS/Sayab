@@ -1,0 +1,311 @@
+package app.sayab.ui;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import app.sayab.clinic.Patients;
+import app.sayab.ui.common.Widgets;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.geometry.Insets;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Lists, dates, focus, selection and the rest of what the interface review asked for. */
+class ControlsTest {
+
+    private static final String PASSWORD = "frase de prueba uno";
+
+    @TempDir
+    Path temporary;
+
+    private UiDriver ui;
+
+    @BeforeEach
+    void open() {
+        assumeTrue(UiDriver.startToolkit(), "No screen to start JavaFX on");
+        ui = new UiDriver(temporary, 1280, 832);
+    }
+
+    @AfterEach
+    void close() {
+        if (ui != null) {
+            ui.close();
+        }
+    }
+
+    private String install() {
+        String code = ui.firstStartUpToCode("usuaria", PASSWORD);
+        ui.confirmCode(code);
+        ui.click("Usar esta carpeta");
+        return code;
+    }
+
+    @Test
+    void aListOpensWithDownOrSpaceWithoutChangingAndEnterChooses() {
+        install();
+        ui.click("Pacientes");
+        ComboBox<?> filter = ui.first(ComboBox.class, box -> true);
+        ui.focus(filter);
+        Object before = filter.getValue();
+        for (KeyCode[] opening : new KeyCode[][] {{KeyCode.DOWN}, {KeyCode.SPACE},
+            {KeyCode.ALT, KeyCode.DOWN}, {KeyCode.F4}}) {
+            ui.keys(opening);
+            assertTrue(filter.isShowing(), List.of(opening).toString());
+            assertEquals(before, filter.getValue(), List.of(opening).toString());
+            ui.keys(KeyCode.ESCAPE);
+            assertFalse(filter.isShowing(), List.of(opening).toString());
+        }
+
+        ui.keys(KeyCode.DOWN);
+        ui.keys(KeyCode.DOWN);
+        ui.keys(KeyCode.ENTER);
+        assertFalse(filter.isShowing());
+        assertEquals(Patients.Filter.ARCHIVED, filter.getValue());
+    }
+
+    @Test
+    void escClosesOnlyTheListOrTheCalendarOfADialog() {
+        install();
+        ui.click("Agenda");
+        var chosen = new SimpleObjectProperty<String>();
+        ui.run(() -> {
+            var overlay = ui.shell.main().overlay();
+            overlay.show(400, overlay::close,
+                    Widgets.choice(List.of("uno", "dos"), chosen, text -> text));
+        });
+        ComboBox<?> list = ui.first(ComboBox.class, box -> true);
+        ui.focus(list);
+        ui.keys(KeyCode.SPACE);
+        assertTrue(list.isShowing());
+        ui.keys(KeyCode.ESCAPE);
+        assertFalse(list.isShowing());
+        assertTrue(ui.shell.main().overlay().node().isVisible(), "the dialog stays");
+        ui.keys(KeyCode.ESCAPE);
+        assertFalse(ui.shell.main().overlay().node().isVisible());
+
+        ui.click("+ Agendar cita");
+        DatePicker calendar = ui.first(DatePicker.class, picker -> true);
+        ui.focus(calendar.getEditor());
+        ui.keys(KeyCode.F4);
+        assertTrue(calendar.isShowing());
+        ui.keys(KeyCode.ESCAPE);
+        assertFalse(calendar.isShowing());
+        assertTrue(ui.text().contains("Agendar cita\n"), ui.text());
+    }
+
+    @Test
+    void theSexIsChosenWithOneButtonOfItsOwn() {
+        install();
+        ui.click("Pacientes");
+        ui.click("+ Nuevo paciente");
+        ui.type(0, "Paciente");
+        ui.type(1, "555-000-0007");
+        ui.type(2, "Nuevo");
+        ui.type(4, "01012000");
+        ui.choose("Femenino");
+        // The blood type is still a list.
+        ui.select(0);
+        ui.click("Guardar paciente");
+        assertEquals(Patients.Sex.F, ui.onWorker(() -> ui.contextForTests().clinic().patients()
+                .search("Nuevo", Patients.Filter.ACTIVE, 0, 1).patients().getFirst().data()
+                .sex()));
+    }
+
+    @Test
+    void aDateGetsItsBarsAndIsWrittenInFullOnLeaving() {
+        install();
+        ui.click("Pacientes");
+        ui.click("+ Nuevo paciente");
+        DatePicker birth = ui.first(DatePicker.class, picker -> true);
+        TextField editor = birth.getEditor();
+        String[][] cases = {
+            {"01012027", "01/01/2027", "01/01/2027"},
+            {"1/1/27", "1/1/27", "01/01/1927"},
+            {"010126", "01/01/26", "01/01/2026"},
+            // What is no date stays as typed, to be set right.
+            {"31022000", "31/02/2000", "31/02/2000"}};
+        for (String[] one : cases) {
+            ui.focus(editor);
+            ui.run(() -> {
+                editor.selectAll();
+                for (char key : one[0].toCharArray()) {
+                    editor.replaceSelection(String.valueOf(key));
+                }
+            });
+            assertEquals(one[1], editor.getText(), one[0]);
+            ui.focus(ui.first(TextField.class, field -> field != editor));
+            assertEquals(one[2], editor.getText(), one[0]);
+        }
+    }
+
+    @Test
+    void anEmptyDateIsMissingAndOnlyATypedOneIsWrong() {
+        install();
+        ui.click("Pacientes");
+        ui.click("+ Nuevo paciente");
+        ui.click("Guardar paciente");
+        assertFalse(ui.text().contains("dd/mm/aaaa.\n"), ui.text());
+        ui.type(4, "31/02/2000");
+        ui.click("Guardar paciente");
+        assertTrue(ui.text().contains("Escriba una fecha como dd/mm/aaaa."), ui.text());
+    }
+
+    @Test
+    void whatIsSelectedHasABarAtTheLeft() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Inicio");
+        TableRow<?> row = ui.first(TableRow.class, one -> !one.isEmpty());
+        ui.run(() -> row.getTableView().getSelectionModel().select(row.getIndex()));
+        var fills = ui.first(TableRow.class, one -> one.isSelected()).getBackground().getFills();
+        assertAll(
+                () -> assertEquals(3, fills.size()),
+                () -> assertEquals(Color.web("#243B8F"), fills.get(1).getFill()),
+                () -> assertEquals(new Insets(0, 0, 1, 0), fills.get(1).getInsets()),
+                () -> assertEquals(new Insets(0, 0, 1, 4), fills.get(2).getInsets()));
+    }
+
+    @Test
+    void theListOfPatientsAndTheResultsOfTheSearchHaveTheBarToo() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        ui.type(0, "Ficticia");
+        Button result = ui.first(Button.class,
+                button -> button.getText().startsWith("Ficticia Prueba, Paciente,"));
+        ui.focus(result);
+        assertBar(result.getBackground().getFills());
+
+        ui.click("+ Agendar cita");
+        ui.type(3, "Ejemplo");
+        ListView<?> matches = ui.first(ListView.class, list -> true);
+        ui.run(() -> matches.getSelectionModel().select(0));
+        assertBar(ui.first(ListCell.class, cell -> cell.isSelected()).getBackground()
+                .getFills());
+    }
+
+    // The primary colour under the ground, which leaves 4 px of it at the left.
+    private static void assertBar(List<BackgroundFill> fills) {
+        assertAll(
+                () -> assertEquals(Color.web("#243B8F"), fills.get(0).getFill()),
+                () -> assertEquals(4, fills.get(1).getInsets().getLeft()));
+    }
+
+    @Test
+    void theFocusGoesBackToWhatOpenedTheDialog() {
+        install();
+        ui.click("Agenda");
+        Button opener = ui.first(Button.class, button -> "+ Agendar cita".equals(button.getText()));
+        ui.focus(opener);
+        ui.click("+ Agendar cita");
+        ui.click("Cancelar");
+        assertEquals(opener, ui.focusOwner());
+
+        // Also after a question that gave way to the form again.
+        ui.focus(opener);
+        ui.click("+ Agendar cita");
+        ui.choose("Paciente nuevo");
+        ui.type(3, "Nombre A Medias");
+        ui.escape();
+        ui.click("Volver");
+        ui.escape();
+        ui.click("Descartar");
+        assertEquals(opener, ui.focusOwner());
+    }
+
+    @Test
+    void aConfirmationAsksAndNamesWhatWillBeDone() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        long appointment = ui.appointmentId(4);
+        ui.run(() -> ui.shell.main().showDetail(appointment));
+        String[][] questions = {
+            {"Cancelar cita", "¿Cancelar la cita?", "Cancelar la cita"},
+            {"Realizada", "¿Marcar como realizada?", "Marcar como realizada"},
+            {"No se presentó", "¿Marcar que no se presentó?", "Marcar que no se presentó"}};
+        for (String[] question : questions) {
+            ui.click(question[0]);
+            assertTrue(ui.text().contains(question[1]), ui.text());
+            Button back = ui.first(Button.class, button -> "Volver".equals(button.getText()));
+            assertTrue(back.getStyleClass().contains("primario"));
+            Button verb = ui.first(Button.class, button -> question[2].equals(button.getText()));
+            assertFalse(verb.getStyleClass().contains("primario"));
+            ui.click("Volver");
+        }
+    }
+
+    @Test
+    void theCodeIsOutOfSightWhileItsGroupsAreAskedFor() {
+        String code = ui.firstStartUpToCode("usuaria", PASSWORD);
+        Label shown = ui.first(Label.class, label -> label.getStyleClass().contains("codigo"));
+        assertEquals("Monospaced", shown.getFont().getFamily());
+        assertFalse(ui.text().contains("Escriba el grupo"));
+
+        ui.click("Ya lo anoté");
+        assertFalse(ui.text().contains(code), ui.text());
+        assertTrue(ui.text().contains("Escriba el grupo"));
+
+        ui.click("Atrás");
+        assertTrue(ui.text().contains(code));
+    }
+
+    @Test
+    void theWaitIsSaidInMinutesAndSeconds() {
+        assertEquals("Demasiados intentos. Podrá intentarlo de nuevo en 14:32.",
+                Messages.waiting(Duration.ofSeconds(14 * 60 + 32)));
+        assertEquals("Demasiados intentos. Podrá intentarlo de nuevo en 00:05.",
+                Messages.waiting(Duration.ofMillis(4200)));
+        assertEquals("", Messages.waiting(Duration.ZERO));
+    }
+
+    @Test
+    void onlyTheCardThatOpensSomethingIsAButton() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Inicio");
+        List<Node> cards = UiDriver.fx(() -> List.copyOf(
+                ui.shell.scene().getRoot().lookupAll(".indicadora")));
+        assertEquals(4, cards.size());
+        assertEquals(1, cards.stream().filter(Button.class::isInstance).count());
+        cards.stream().filter(VBox.class::isInstance).forEach(card -> {
+            assertEquals(AccessibleRole.TEXT, card.getAccessibleRole());
+            assertFalse(card.isFocusTraversable());
+        });
+        assertEquals(List.of("Citas de hoy: 4", "Citas pendientes: 2",
+                "Próxima cita: 10:00 con Paciente"), cards.stream()
+                .filter(VBox.class::isInstance)
+                .map(Node::getAccessibleText).sorted().toList());
+    }
+
+    @Test
+    void theNoticeOfASmallScreenSaysWhatToDo() {
+        ui.close();
+        ui = new UiDriver(temporary.resolve("chica"),
+                app.sayab.ui.common.WindowFit.of(0, 0, 1180, 620), false);
+        assertTrue(ui.text().contains("Esta pantalla es pequeña para Sayab y algunas partes"
+                + " pueden no verse."), ui.text());
+    }
+}

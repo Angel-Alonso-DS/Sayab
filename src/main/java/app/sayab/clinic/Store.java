@@ -289,6 +289,7 @@ final class Store {
         // 19 is SQLITE_CONSTRAINT.
         return (error.getErrorCode() & 0xff) == 19
                 ? new ClinicException.NotAllowed("La operación no está permitida.")
-                : new ClinicException("No se pudo completar la operación.");
+                : new ClinicException("No se pudo terminar. Intente de nuevo y, si vuelve"
+                    + " a pasar, cierre y abra Sayab.");
     }
 }

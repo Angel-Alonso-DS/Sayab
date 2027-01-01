@@ -52,7 +52,7 @@
 .subtitulo { -fx-font-family: "Baloo 2 Medium"; -fx-font-size: 16px; -fx-text-fill: -sayab-primario; }
 .secundario { -fx-text-fill: -sayab-texto-secundario; }
 .error { -fx-text-fill: -sayab-error; }
-.codigo { -fx-font-family: "monospace"; -fx-font-size: 22px; -fx-font-weight: bold; }
+.codigo { -fx-font-family: "Monospaced"; -fx-font-size: 22px; -fx-font-weight: bold; }
 
 /*
  * The line of Baloo 2 is 1.6 em, most of the extra below the baseline: in controls the text sits
@@ -99,19 +99,19 @@
 .button.enlace:hover, .button.enlace:focused { -fx-underline: true; }
 .button.enlace:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo; -fx-background-insets: -4px, -2px; }
 
-/* A card with a figure (design §5). */
-.button.indicadora, .button.indicadora:hover {
+/* A card with a figure (design §5); a button only where it opens something. */
+.indicadora, .button.indicadora, .button.indicadora:hover {
     -fx-background-color: -sayab-fondo;
-    -fx-border-color: -sayab-borde;
     -fx-background-radius: 23px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
     -fx-border-radius: 23px;
-    -fx-text-fill: -sayab-texto;
-    -fx-font-weight: normal;
-    -fx-font-size: 15px;
-    -fx-text-alignment: center;
     -fx-padding: 2px 8px 0 8px;
 }
-.indicadora > .label { -fx-font-size: 13px; }
+.button.indicadora:hover { -fx-background-color: -sayab-fila-hover; }
+.indicadora .label { -fx-text-fill: -sayab-texto; -fx-font-weight: normal; -fx-font-size: 15px; }
+.indicadora .label.secundario { -fx-text-fill: -sayab-texto-secundario; -fx-font-size: 13px; }
+.indicadora .label.cifra { -fx-font-family: "Nunito"; -fx-font-weight: bold; -fx-font-size: 22px; -fx-text-fill: -sayab-primario; }
 .button.peligro { -fx-border-color: -sayab-error; -fx-text-fill: -sayab-error; }
 .button.terciario { -fx-background-color: transparent; -fx-border-color: transparent; }
 .button.terciario:hover { -fx-background-color: -sayab-fila-hover; }
@@ -229,6 +229,12 @@
 .table-view .table-row-cell:empty, .table-view .table-row-cell:empty:hover { -fx-background-color: transparent; }
 .table-view .table-cell { -fx-text-fill: -sayab-texto; -fx-alignment: center-left; -fx-border-color: transparent; }
 
+/* What is selected has a bar at the left; the mouse over it changes only the ground. */
+.table-view .table-row-cell:filled:selected, .table-view .table-row-cell:filled:selected:hover {
+    -fx-background-color: -sayab-borde, -sayab-primario, -sayab-fila-hover;
+    -fx-background-insets: 0, 0 0 1px 0, 0 0 1px 4px;
+}
+
 .list-view.lista-pacientes {
     -fx-background-color: -sayab-fondo;
     -fx-background-insets: 0;
@@ -242,6 +248,10 @@
 .lista-pacientes .list-cell:filled:hover, .lista-pacientes .list-cell:filled:selected {
     -fx-background-color: -sayab-fila-hover;
     -fx-text-fill: -sayab-texto;
+}
+.lista-pacientes .list-cell:filled:selected {
+    -fx-background-color: -sayab-primario, -sayab-fila-hover;
+    -fx-background-insets: 0, 0 0 0 4px;
 }
 
 /* Agenda */
@@ -295,6 +305,11 @@
 .button.dia.elegido:focus-visible { -fx-background-color: -sayab-primario; }
 .resultados, .resultados > .viewport { -fx-background-color: -sayab-fondo; -fx-background: -sayab-fondo; }
 .resultados { -fx-background-radius: 14px; -fx-border-color: -sayab-borde-campo; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 4px; }
+/* The result the keyboard is on, and the one last chosen. */
+.resultados .button.renglon:focused, .resultados .button.renglon.elegido {
+    -fx-background-color: -sayab-primario, -sayab-fila-hover;
+    -fx-background-insets: 0, 0 0 0 4px;
+}
 .cita.cita-resaltada, .cita:focus-visible { -fx-border-color: -sayab-texto; -fx-border-width: 3px; -fx-border-style: solid; }
 .linea { -fx-stroke: -sayab-borde; }
 .hueco-hora { -fx-fill: -sayab-texto-secundario; }

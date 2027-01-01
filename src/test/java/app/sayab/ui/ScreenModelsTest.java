@@ -243,7 +243,7 @@ class ScreenModelsTest extends ModelTestBase {
         form.birth.text.set("5/3/1980");
         form.save();
 
-        assertEquals("Falta: sexo, tipo de sangre.", form.error.get());
+        assertEquals("Complete los datos marcados en rojo.", form.error.get());
         assertEquals(Set.of(Field.SEX, Field.BLOOD_GROUP), form.invalid);
         form.sex.set(Patients.Sex.F);
         assertEquals(Set.of(Field.BLOOD_GROUP), form.invalid);

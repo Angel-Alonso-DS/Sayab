@@ -135,7 +135,7 @@ class WindowTest {
         ui.type(4, "5/3/1980");
         ui.click("Guardar paciente");
 
-        assertTrue(ui.text().contains("Falta: sexo, tipo de sangre."), ui.text());
+        assertTrue(ui.text().contains("Complete los datos marcados en rojo."), ui.text());
         assertTrue(ui.text().contains("05/03/1980"), ui.text());
     }
 
@@ -311,8 +311,8 @@ class WindowTest {
             ui.fillTheDay();
             ui.click("Pacientes");
             ui.click("Inicio");
-            assertTrue(ui.text().contains("11\nCitas de hoy\n"), where + ui.text());
-            assertEquals(Set.of(13.0, 15.0), ui.cardFontSizes(), where);
+            assertTrue(ui.text().contains("Citas de hoy\n11\n"), where + ui.text());
+            assertEquals(Set.of(13.0, 15.0, 22.0), ui.cardFontSizes(), where);
             assertTrue(ui.overflow() <= 0, where + " overflows by " + ui.overflow());
             assertEquals(List.of(), ui.cut(), where);
             var today = ui.tables().get(0);
@@ -340,7 +340,7 @@ class WindowTest {
             ui.click("Inicio");
             // The application also says that the backup just failed; that one is closed first.
             ui.click("Entendido");
-            assertTrue(ui.text().contains("Respaldo atrasado"), where + ui.text());
+            assertTrue(ui.text().contains("Lleva más de 3 días"), where + ui.text());
             assertTrue(ui.overflow() <= 0, where + " overflows by " + ui.overflow());
             assertEquals(List.of(), ui.cut(), where);
             var today = ui.tables().get(0);
@@ -390,7 +390,7 @@ class WindowTest {
         ui.fillWithMadeUpData("Nombre Ficticio Larguísimo");
         ui.click("Pacientes");
         ui.click("Inicio");
-        assertTrue(ui.text().contains("10:00 con Nombre Ficticio"), ui.text());
+        assertTrue(ui.text().contains("10:00\ncon Nombre Ficticio"), ui.text());
         assertTrue(ui.overflow() <= 0, "overflows by " + ui.overflow());
     }
 

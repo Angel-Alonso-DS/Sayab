@@ -288,8 +288,9 @@ public final class SessionController {
                     + " copia en esta computadora.");
         }
         if (result.missingOrDamaged() > 0) {
-            return Optional.of("El respaldo está incompleto: documentos faltantes o dañados: "
-                    + result.missingOrDamaged() + ".");
+            return Optional.of("El respaldo se guardó, pero " + (result.missingOrDamaged() == 1
+                    ? "1 documento falta o está dañado."
+                    : result.missingOrDamaged() + " documentos faltan o están dañados."));
         }
         return Optional.empty();
     }

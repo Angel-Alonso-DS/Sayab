@@ -289,7 +289,8 @@ public final class Access {
             return task.run();
         } catch (IOException | UncheckedIOException | SQLException | ClinicException e) {
             AppLog.failure(LOG, "Access operation failed", e);
-            throw new AccessException("No se pudo completar la operación.");
+            throw new AccessException("No se pudo terminar. Intente de nuevo y, si vuelve"
+                    + " a pasar, cierre y abra Sayab.");
         }
     }
 }

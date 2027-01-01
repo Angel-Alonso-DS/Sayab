@@ -46,8 +46,8 @@ public final class HomeModel {
         }
     }
 
-    static final String OVERDUE = "Respaldo atrasado: hace más de 3 días sin un respaldo en la"
-            + " carpeta elegida.";
+    static final String OVERDUE = "Lleva más de 3 días sin un respaldo en la carpeta elegida."
+            + " Sayab lo intentará de nuevo al cerrar.";
     static final String NO_NEXT = "Sin más citas hoy";
     private static final int RECENT = 5;
 
