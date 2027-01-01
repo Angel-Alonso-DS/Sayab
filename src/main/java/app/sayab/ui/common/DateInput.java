@@ -18,7 +18,7 @@ public final class DateInput {
     public DateInput() {
         value.addListener((observed, old, now) -> {
             if (now != null) {
-                text.set(Formats.date(now));
+                text.set(Formats.typed(now));
             } else if (Formats.parseDate(text.get()) != null) {
                 text.set("");
             }

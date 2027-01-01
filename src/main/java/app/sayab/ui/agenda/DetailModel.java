@@ -68,7 +68,7 @@ public final class DetailModel {
             return false;
         }
         LocalDateTime start = appointment.get().start();
-        return !day.text.get().equals(Formats.date(start.toLocalDate()))
+        return !day.text.get().equals(Formats.typed(start.toLocalDate()))
                 || !start.toLocalTime().equals(time.get());
     }
 

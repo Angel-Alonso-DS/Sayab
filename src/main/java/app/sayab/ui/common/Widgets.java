@@ -176,7 +176,7 @@ public final class Widgets {
         picker.setConverter(new StringConverter<LocalDate>() {
             @Override
             public String toString(LocalDate date) {
-                return Formats.date(date);
+                return Formats.typed(date);
             }
 
             @Override

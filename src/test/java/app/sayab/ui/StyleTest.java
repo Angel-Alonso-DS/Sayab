@@ -3,10 +3,12 @@ package app.sayab.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.WindowFit;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -98,6 +100,14 @@ class StyleTest {
                 + "-fx-strikethrough: true").matcher(css).find());
         assertTrue(Pattern.compile("\\.estado-cancelada \\{[^}]*-fx-strikethrough: true")
                 .matcher(css).find());
+    }
+
+    @Test
+    void p6bDatesAreShownWithTheMonthInLettersAndTypedInFigures() {
+        LocalDate day = LocalDate.of(2026, 8, 10);
+        assertEquals("10/AGO/2026", Formats.date(day));
+        assertEquals("10/08/2026", Formats.typed(day));
+        assertEquals(day, Formats.parseDate("10/8/2026"));
     }
 
     @Test

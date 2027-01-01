@@ -12,12 +12,14 @@ import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Locale;
 
-/** Dates as 25/12/2026 and times of 24 hours. */
+/**
+ * Dates are shown as 25/DIC/2026 (D-038) and typed as 25/12/2026 (D-042); times of 24 hours.
+ */
 public final class Formats {
 
     public static final Locale LOCALE = Locale.of("es", "MX");
 
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    private static final DateTimeFormatter WRITTEN = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     // Day and month may be typed with one digit; 31/02 is refused, not moved.
     private static final DateTimeFormatter TYPED =
             DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -32,7 +34,14 @@ public final class Formats {
     }
 
     public static String date(LocalDate date) {
-        return date == null ? "" : DATE.format(date);
+        return date == null ? "" : "%02d/%s/%04d".formatted(date.getDayOfMonth(),
+                MONTHS.get(date.getMonthValue() - 1).substring(0, 3).toUpperCase(Locale.ROOT),
+                date.getYear());
+    }
+
+    /** As it is written in a date field. */
+    public static String typed(LocalDate date) {
+        return date == null ? "" : WRITTEN.format(date);
     }
 
     /** Null if the text is not a date of the form día/mes/año. */

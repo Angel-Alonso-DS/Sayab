@@ -150,7 +150,7 @@ public final class PatientFormModel implements Unsaved {
     public boolean dirty() {
         if (incomplete != null) {
             return !done && (!data().equals(incomplete.data())
-                    || !birth.text.get().equals(Formats.date(incomplete.data().birthDate())));
+                    || !birth.text.get().equals(Formats.typed(incomplete.data().birthDate())));
         }
         return !done && (Stream.of(givenNames, paternalSurname, maternalSurname, phone, curp,
                 email, address, birth.text).anyMatch(field -> !field.get().isBlank())
