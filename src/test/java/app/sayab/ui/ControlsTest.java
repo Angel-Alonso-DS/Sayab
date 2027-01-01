@@ -249,6 +249,10 @@ class ControlsTest {
         assertTrue(ui.text().contains(hint), ui.text());
         ui.type(3, "Nadie");
         assertFalse(ui.text().contains(hint), ui.text());
+        assertTrue(ui.text().contains("Ningún paciente coincide con la búsqueda. Elija"
+                + " «Paciente nuevo» para registrarlo."), ui.text());
+        ui.type(3, "");
+        assertTrue(ui.text().contains(hint), ui.text());
     }
 
     @Test
@@ -314,6 +318,18 @@ class ControlsTest {
         ui.confirmCode(code);
         ui.click("Usar esta carpeta");
         ui.click("Cerrar sesión");
+
+        // The former password does not open; the new one does.
+        ui.type(0, "usuaria");
+        ui.type(1, PASSWORD);
+        ui.click("Entrar");
+        assertEquals(SessionController.State.LOGIN, ui.state());
+        ui.type(1, other);
+        ui.click("Entrar");
+        assertEquals(SessionController.State.OPEN, ui.state());
+        ui.click("Cerrar sesión");
+
+        // And so does the code.
         ui.click("¿Olvidó su contraseña?");
         ui.type(0, code);
         ui.type(1, "una tercera frase");

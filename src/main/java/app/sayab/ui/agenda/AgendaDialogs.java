@@ -8,6 +8,7 @@ import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
 import app.sayab.ui.common.TimeInput;
 import app.sayab.ui.common.Widgets;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
@@ -18,6 +19,7 @@ import javafx.scene.control.RadioButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 
 /** Scheduling (P-17) and the appointment (P-18), as dialogs inside the window. */
 public final class AgendaDialogs {
@@ -40,8 +42,16 @@ public final class AgendaDialogs {
         matches.getStyleClass().add("lista-pacientes");
         matches.setPrefHeight(120);
         var hint = Widgets.label("", "secundario");
-        hint.textProperty().bind(model.query.map(
-                text -> text.isBlank() ? "Escriba el nombre o el teléfono del paciente." : ""));
+        // Nothing while a search is on its way.
+        hint.textProperty().bind(Bindings.createStringBinding(() -> {
+            if (model.query.get().isBlank()) {
+                return "Escriba el nombre o el teléfono del paciente.";
+            }
+            return model.noMatch.get() ? "Ningún paciente coincide con la búsqueda. Elija"
+                    + " «Paciente nuevo» para registrarlo." : "";
+        }, model.query, model.noMatch));
+        hint.setWrapText(true);
+        hint.setTextAlignment(TextAlignment.CENTER);
         matches.setPlaceholder(hint);
         matches.setCellFactory(view -> new ListCell<>() {
             @Override

@@ -36,6 +36,8 @@ public final class ScheduleModel implements Unsaved {
     public final BooleanProperty newPatient = new SimpleBooleanProperty();
     public final StringProperty query = new SimpleStringProperty("");
     public final ObservableList<Patients.Patient> matches = FXCollections.observableArrayList();
+    /** A search has come back without anyone. */
+    public final BooleanProperty noMatch = new SimpleBooleanProperty();
     public final ObjectProperty<Patients.Patient> selected = new SimpleObjectProperty<>();
     public final StringProperty name = new SimpleStringProperty("");
     public final StringProperty phone = new SimpleStringProperty("");
@@ -73,6 +75,7 @@ public final class ScheduleModel implements Unsaved {
 
     private void search(String text) {
         int request = ++latest;
+        noMatch.set(false);
         if (text.isBlank()) {
             matches.clear();
             return;
@@ -81,6 +84,7 @@ public final class ScheduleModel implements Unsaved {
                 .search(text, Patients.Filter.ACTIVE, 0, 8), found -> {
                     if (request == latest) {
                         matches.setAll(found.patients());
+                        noMatch.set(found.patients().isEmpty());
                     }
                 }, this::fail);
     }
