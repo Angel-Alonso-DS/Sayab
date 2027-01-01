@@ -1,6 +1,8 @@
 package app.sayab.ui;
 
 import app.sayab.AppLog;
+import app.sayab.clinic.ClinicException;
+import app.sayab.security.AccessException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -49,10 +51,26 @@ public final class Worker implements AutoCloseable {
                 report(() -> onSuccess.accept(result));
             } catch (Throwable e) {
                 // Errors too: a task that ran out of memory must still report back.
-                AppLog.failure(LOG, "Task failed", e);
+                if (expected(e)) {
+                    AppLog.refusal(LOG, "Task refused", e);
+                } else {
+                    AppLog.failure(LOG, "Task failed", e);
+                }
                 report(() -> onFailure.accept(e));
             }
         });
+    }
+
+    // What the user is told about and can put right.
+    private static boolean expected(Throwable error) {
+        return error instanceof ClinicException.SlotTaken
+                || error instanceof ClinicException.MissingData
+                || error instanceof ClinicException.NotAllowed
+                || error instanceof ClinicException.DuplicateCurp
+                || error instanceof AccessException.WrongCredentials
+                || error instanceof AccessException.WrongRecoveryCode
+                || error instanceof AccessException.Wait
+                || error instanceof AccessException.NotAccepted;
     }
 
     /** Lets a running task tell the interface something before it finishes. */

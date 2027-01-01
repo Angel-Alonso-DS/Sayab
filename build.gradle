@@ -102,6 +102,8 @@ tasks.named('test', Test) {
         events 'passed', 'skipped', 'failed'
     }
     jvmArgs nativeCacheArgs + headlessArgs
+    // The window tests keep every window they open: the default 512 MB are not enough.
+    maxHeapSize = '1g'
     doFirst {
         sqliteTmp.get().asFile.mkdirs()
         // For the test that runs a backup in a Java process with a small heap.

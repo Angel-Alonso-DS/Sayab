@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -308,6 +309,126 @@ class WindowTest {
             assertTrue(ui.overflow() <= 0, size[0] + ": " + ui.overflow());
             assertEquals(List.of(), ui.cut(), size[0] + "x" + size[1]);
         }
+    }
+
+    @Test
+    void aTakenTimeSaysWithWhomAndKeepsTheNameOutOfTheLog() throws IOException {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        // Today at 10:00 there is one already.
+        ui.run(() -> ui.shell.main().showSchedule(TestData.TODAY.atTime(10, 10)));
+        ui.choose("Paciente nuevo");
+        ui.type(2, "Nombre Nuevo");
+        ui.type(3, "555-000-0042");
+        ui.click("Agendar");
+
+        assertTrue(ui.text().contains("Ese horario se cruza con la cita de Simulada Prueba,"
+                + " Paciente (10:00 a "), ui.text());
+        assertTrue(ui.text().contains("). Elija otra hora."), ui.text());
+        String written = String.join("\n", logged);
+        assertTrue(written.contains("INFO Operation refused"), written);
+        assertFalse(written.contains("SEVERE"), written);
+        for (String secret : new String[] {"Simulada", "Nombre Nuevo", "555-000", "se cruza"}) {
+            assertFalse(written.contains(secret), secret);
+        }
+    }
+
+    @Test
+    void movingAnAppointmentOntoAnotherSaysWithWhom() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        long appointment = ui.appointmentId(4);
+        ui.run(() -> ui.shell.main().showDetail(appointment));
+        // The appointment of 12:30 moved to the time of that of 10:00.
+        ui.time(LocalTime.of(10, 0));
+        ui.click("Reprogramar");
+
+        assertTrue(ui.text().contains("se cruza con la cita de Simulada Prueba, Paciente"),
+                ui.text());
+    }
+
+    @Test
+    void aWrongPasswordIsNotAFailureOfTheApplication() {
+        install();
+        ui.click("Cerrar sesión");
+        logged.clear();
+        ui.type(0, "usuaria");
+        ui.type(1, "contraseña equivocada");
+        ui.click("Entrar");
+
+        assertTrue(logged.stream().noneMatch(line -> line.startsWith("SEVERE")),
+                logged.toString());
+    }
+
+    @Test
+    void theSearchOfTheAgendaFloatsOverTheGridAndClosesWithEscOrAClickOutside() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        var grid = ui.boundsOf("rejilla-marco");
+        ui.type(0, "Prueba");
+
+        assertEquals(1, ui.count("resultados"));
+        assertEquals(grid, ui.boundsOf("rejilla-marco"));
+        assertTrue(ui.boundsOf("resultados").getMaxY() > grid.getMinY());
+        ui.escape();
+        assertEquals(0, ui.count("resultados"));
+        ui.press("text-field");
+        assertEquals(1, ui.count("resultados"));
+        ui.press("renglon");
+        assertEquals(1, ui.count("resultados"));
+        ui.press("rejilla");
+        assertEquals(0, ui.count("resultados"));
+        // The click that closed it does not schedule.
+        ui.clickOn("rejilla", 0, 76, 600);
+        assertEquals(0, ui.count("tarjeta"));
+    }
+
+    @Test
+    void theStateOfARowSitsOnTheLineOfTheOthers() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Inicio");
+
+        for (List<Double> row : ui.rowBaselines()) {
+            for (double baseline : row) {
+                assertEquals(row.getFirst(), baseline, 0.5, row.toString());
+            }
+        }
+    }
+
+    @Test
+    void theArrowsCanBeHitAndArchivedPatientsHaveNoActionColumn() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        assertTrue(ui.arrowSides().size() >= 4);
+        assertTrue(ui.arrowSides().stream().allMatch(side -> side >= 32),
+                ui.arrowSides().toString());
+        ui.click("Pacientes");
+        assertEquals(2, ui.arrowSides().size());
+        assertTrue(ui.arrowSides().stream().allMatch(side -> side >= 32),
+                ui.arrowSides().toString());
+
+        assertTrue(ui.columns().contains("Acción"));
+        ui.select(1);
+        assertFalse(ui.columns().contains("Acción"));
+        ui.select(0);
+        assertTrue(ui.columns().contains("Acción"));
+    }
+
+    @Test
+    void anUnknownSexIsADashAndANewPatientOfTheAgendaHasNoMarks() {
+        install();
+        ui.onWorkerCreateIncomplete("Paciente Incompleta", "555-000-0099");
+        ui.click("Pacientes");
+        ui.click("Inicio");
+        assertTrue(ui.text().contains("555-000-0099\n—\n—\n"), ui.text());
+        ui.click("+ Agendar cita");
+        ui.choose("Paciente nuevo");
+        assertFalse(ui.text().contains("(obligatorio)"));
     }
 
     @Test

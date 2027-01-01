@@ -25,7 +25,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Text;
 import javafx.util.StringConverter;
 
 /** The few controls the screens are made of. */
@@ -125,15 +124,12 @@ public final class Widgets {
         return scroll;
     }
 
-    public static Text status(String text, String style) {
-        Text status = new Text(text);
-        status.getStyleClass().add(style);
-        return status;
-    }
-
     /** The state of an appointment in a list: colour, and an icon for who did not come. */
     public static Node state(Appointments.Status status) {
-        Text text = status(Labels.status(status), StatusStyle.text(status));
+        // A Label and not a Text: it is laid out like the other cells of its row.
+        Label text = new Label(Labels.status(status));
+        text.getStyleClass().add(StatusStyle.text(status));
+        text.setMinWidth(Label.USE_PREF_SIZE);
         return status == Appointments.Status.MISSED ? row(missedIcon(), text) : row(text);
     }
 

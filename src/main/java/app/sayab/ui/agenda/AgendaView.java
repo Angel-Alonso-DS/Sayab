@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -54,6 +55,7 @@ public final class AgendaView {
     private boolean placeScroll = true;
     private LocalDateTime drawn;
     private Node node;
+    private SearchBox search;
 
     public AgendaView(AgendaModel model, Consumer<LocalDateTime> schedule, LongConsumer detail) {
         this.model = model;
@@ -110,11 +112,13 @@ public final class AgendaView {
         framed.getStyleClass().add("rejilla-marco");
         VBox.setVgrow(framed, Priority.ALWAYS);
         scroll.viewportBoundsProperty().addListener((observed, old, now) -> draw());
-        model.shown.addListener((observed, old, now) -> draw());
+        // Every load, and not only one with other data: the mark of a search must be drawn.
+        model.shown.addListener((InvalidationListener) observed -> draw());
         model.highlighted.addListener((observed, old, now) -> placeScroll = true);
         grid.setOnMouseClicked(event -> {
             AgendaModel.Shown shown = model.shown.get();
-            if (shown == null || event.getButton() != MouseButton.PRIMARY
+            // The click that closed the results schedules nothing.
+            if (shown == null || search.justClosed() || event.getButton() != MouseButton.PRIMARY
                     || !event.isStillSincePress() || event.getX() < HOURS_WIDTH) {
                 return;
             }
@@ -133,7 +137,8 @@ public final class AgendaView {
                         model.anchor.get().atTime(9, 0)), "primario"));
         bar.getStyleClass().add("barra-agenda");
 
-        VBox left = new VBox(10, search(), bar, Widgets.bound(model.error, "error"), framed);
+        SearchBox search = search();
+        VBox left = new VBox(10, search, bar, Widgets.bound(model.error, "error"), framed);
         left.setMinWidth(0);
         VBox panel = SidePanel.of(model, detail);
         ScrollPane side = Widgets.scroll(panel);
@@ -142,6 +147,8 @@ public final class AgendaView {
         page.widthProperty().addListener((observed, old, now) -> place(page, side,
                 now.doubleValue()));
         page.setRight(side);
+        search.closeFrom(page);
+        this.search = search;
         draw();
         return page;
     }
@@ -164,11 +171,11 @@ public final class AgendaView {
                 below ? 0 : 16));
     }
 
-    private Node search() {
+    private SearchBox search() {
         TextField box = Widgets.field(model.query);
         box.setPromptText("Buscar la cita de un paciente…");
         VBox results = new VBox();
-        results.getStyleClass().add("resultados");
+        results.setFillWidth(true);
         Runnable fill = () -> {
             results.getChildren().clear();
             model.found.forEach(entry -> {
@@ -182,13 +189,11 @@ public final class AgendaView {
             if (model.nothingFound.get()) {
                 results.getChildren().add(Widgets.label("Sin citas pendientes.", "secundario"));
             }
-            results.setVisible(!results.getChildren().isEmpty());
-            results.setManaged(results.isVisible());
         };
         model.found.addListener((ListChangeListener<AgendaModel.Entry>) change -> fill.run());
         model.nothingFound.addListener((observed, old, now) -> fill.run());
         fill.run();
-        return new VBox(4, box, results);
+        return new SearchBox(box, results);
     }
 
     /** Called every second, so that the line of the time moves. */

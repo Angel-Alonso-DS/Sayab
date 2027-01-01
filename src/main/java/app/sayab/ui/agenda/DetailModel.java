@@ -11,6 +11,8 @@ import app.sayab.ui.common.Labels;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Optional;
+import java.util.concurrent.Callable;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -82,7 +84,8 @@ public final class DetailModel {
             return;
         }
         LocalDateTime start = LocalDateTime.of(date.get(), time.get());
-        change(() -> context.clinic().appointments().reschedule(id, start));
+        change(() -> context.clinic().appointments().reschedule(id, start),
+                () -> context.clinic().appointments().conflictOfMoving(id, start));
     }
 
     public void cancel() {
@@ -98,6 +101,11 @@ public final class DetailModel {
     }
 
     private void change(Runnable operation) {
+        change(operation, Optional::empty);
+    }
+
+    private void change(Runnable operation,
+            Callable<Optional<Appointments.Appointment>> conflict) {
         if (working) {
             return;
         }
@@ -111,7 +119,7 @@ public final class DetailModel {
             changed.run();
         }, failure -> {
             working = false;
-            error.set(Messages.of(failure));
+            TakenTime.explain(context, failure, conflict, error::set);
         });
     }
 }

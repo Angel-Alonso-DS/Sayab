@@ -122,7 +122,8 @@ public final class HomeModel {
         LocalDate day = now.toLocalDate();
         List<Recent> latest = clinic.patients().recent(RECENT).stream()
                 .map(p -> new Recent(p.id(), Labels.name(p.data()), p.data().phone(),
-                        Labels.age(p.data().birthDate(), day), Labels.sex(p.data().sex())))
+                        Labels.age(p.data().birthDate(), day),
+                        p.data().sex() == null ? "—" : Labels.sex(p.data().sex())))
                 .toList();
         return new Loaded(all, open, latest, upcoming,
                 (int) appointments.stream()

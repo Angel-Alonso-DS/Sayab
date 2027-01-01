@@ -222,6 +222,21 @@
 .table-view .table-row-cell:empty, .table-view .table-row-cell:empty:hover { -fx-background-color: transparent; }
 .table-view .table-cell { -fx-text-fill: -sayab-texto; -fx-alignment: center-left; -fx-border-color: transparent; }
 
+.list-view.lista-pacientes {
+    -fx-background-color: -sayab-fondo;
+    -fx-background-insets: 0;
+    -fx-background-radius: 14px;
+    -fx-border-color: -sayab-borde;
+    -fx-border-width: 2px;
+    -fx-border-radius: 14px;
+    -fx-padding: 6px;
+}
+.lista-pacientes .list-cell { -fx-background-color: -sayab-fondo; -fx-background-radius: 8px; }
+.lista-pacientes .list-cell:filled:hover, .lista-pacientes .list-cell:filled:selected {
+    -fx-background-color: -sayab-fila-hover;
+    -fx-text-fill: -sayab-texto;
+}
+
 /* Agenda */
 .rejilla { -fx-background-color: -sayab-fondo; }
 .rejilla-marco {
@@ -243,6 +258,7 @@
     -fx-font-weight: normal;
 }
 .button.flecha { -fx-font-size: 16px; -fx-padding: 3px 8px 1px 8px; }
+.button.flecha, .button.flecha-pagina, .barra-agenda .button.flecha { -fx-min-width: 32px; -fx-min-height: 32px; }
 .minicalendario {
     -fx-border-color: -sayab-borde;
     -fx-border-width: 2px;
@@ -270,7 +286,8 @@
     -fx-border-width: 2px;
 }
 .button.dia.elegido:focus-visible { -fx-background-color: -sayab-primario; }
-.resultados { -fx-border-color: -sayab-borde; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 4px; }
+.resultados, .resultados > .viewport { -fx-background-color: -sayab-fondo; -fx-background: -sayab-fondo; }
+.resultados { -fx-background-radius: 14px; -fx-border-color: -sayab-borde-campo; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 4px; }
 .cita.cita-resaltada, .cita:focus-visible { -fx-border-color: -sayab-texto; -fx-border-width: 3px; -fx-border-style: solid; }
 .linea { -fx-stroke: -sayab-borde; }
 .hueco-hora { -fx-fill: -sayab-texto-secundario; }
@@ -290,10 +307,11 @@
 .linea-ahora { -fx-stroke: -sayab-acento; -fx-stroke-width: 2px; }
 .icono-ausente { -fx-background-color: -sayab-cita-ausente-texto; }
 
-.estado-pendiente { -fx-fill: -sayab-estado-pendiente; }
-.estado-realizada { -fx-fill: -sayab-estado-realizada; }
-.estado-cancelada { -fx-fill: -sayab-estado-cancelada; -fx-strikethrough: true; }
-.estado-ausente { -fx-fill: -sayab-estado-ausente; }
+.estado-pendiente { -fx-text-fill: -sayab-estado-pendiente; }
+.estado-realizada { -fx-text-fill: -sayab-estado-realizada; }
+.estado-cancelada { -fx-text-fill: -sayab-estado-cancelada; -fx-strikethrough: true; }
+.estado-cancelada .text { -fx-strikethrough: true; }
+.estado-ausente { -fx-text-fill: -sayab-estado-ausente; }
 
 /*
  * The fonts carry no hinting: on Windows gray smoothing leaves them blurred. By type and by class,

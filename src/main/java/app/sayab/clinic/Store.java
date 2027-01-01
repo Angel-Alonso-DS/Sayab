@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.sqlite.Function;
 
 /**
@@ -262,8 +263,14 @@ final class Store {
 
     /** The messages of the triggers become domain errors. Only class and code are logged. */
     private static ClinicException translate(SQLException error) {
-        AppLog.failure(LOG, "Operation failed", error);
         String message = String.valueOf(error.getMessage());
+        // The rules a user can run into; anything else is a failure.
+        if (Stream.of("se encima", "El paciente ya existe", "datos incompletos", "vacia",
+                "tiene una nota vigente").anyMatch(message::contains)) {
+            AppLog.refusal(LOG, "Operation refused", error);
+        } else {
+            AppLog.failure(LOG, "Operation failed", error);
+        }
         if (message.contains("se encima")) {
             return new ClinicException.SlotTaken();
         }

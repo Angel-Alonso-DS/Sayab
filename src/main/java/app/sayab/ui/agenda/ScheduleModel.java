@@ -185,7 +185,11 @@ public final class ScheduleModel implements Unsaved {
                     working = false;
                     done = true;
                     scheduled.run();
-                }, this::fail);
+                }, failure -> {
+                    working = false;
+                    TakenTime.explain(context, failure,
+                            () -> context.clinic().appointments().conflictAt(start), error::set);
+                });
     }
 
     private void fail(Throwable failure) {

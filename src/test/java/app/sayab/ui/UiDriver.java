@@ -19,6 +19,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -437,6 +438,98 @@ final class UiDriver implements AutoCloseable {
             return page.getContent().getLayoutBounds().getHeight()
                     - page.getViewportBounds().getHeight();
         });
+    }
+
+    /** The bounds in the window of the first node in sight with that style class. */
+    Bounds boundsOf(String styleClass) {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains(styleClass))
+                .map(node -> node.localToScene(node.getLayoutBounds()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No " + styleClass)));
+    }
+
+    /** A press of the mouse on the first node in sight with that style class. */
+    void press(String styleClass) {
+        fx(() -> {
+            nodes().stream()
+                    .filter(node -> node.getStyleClass().contains(styleClass))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No " + styleClass))
+                    .fireEvent(new MouseEvent(MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0,
+                            MouseButton.PRIMARY, 1, false, false, false, false, true, false,
+                            false, false, false, true, null));
+            return null;
+        });
+        settle();
+    }
+
+    /** The baselines of the texts of each row of the tables in sight. */
+    List<List<Double>> rowBaselines() {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof TableRow<?> row && !row.isEmpty())
+                .map(row -> {
+                    List<Node> inside = new ArrayList<>();
+                    collect(row, inside);
+                    return inside.stream()
+                            .filter(node -> node instanceof Text shown
+                                    && !shown.getText().isBlank())
+                            .map(node -> node.localToScene(0, 0).getY())
+                            .toList();
+                })
+                .toList());
+    }
+
+    /** The smaller side of each arrow of the calendar and of the pages in sight. */
+    List<Double> arrowSides() {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains("flecha")
+                        || node.getStyleClass().contains("flecha-pagina"))
+                .map(Region.class::cast)
+                .map(region -> Math.min(region.getWidth(), region.getHeight()))
+                .toList());
+    }
+
+    /** The headers of the columns in sight of the first table. */
+    List<String> columns() {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof javafx.scene.control.TableView<?>)
+                .map(node -> (javafx.scene.control.TableView<?>) node)
+                .findFirst().orElseThrow()
+                .getVisibleLeafColumns().stream()
+                .map(column -> column.getText())
+                .toList());
+    }
+
+    /** Picks an item of the first combo box in sight. */
+    void select(int index) {
+        fx(() -> {
+            nodes().stream()
+                    .filter(ComboBox.class::isInstance)
+                    .map(ComboBox.class::cast)
+                    .findFirst().orElseThrow()
+                    .getSelectionModel().select(index);
+            return null;
+        });
+        settle();
+    }
+
+    /** Picks a time in the first box of times in sight. */
+    @SuppressWarnings("unchecked")
+    void time(java.time.LocalTime time) {
+        fx(() -> {
+            nodes().stream()
+                    .filter(ComboBox.class::isInstance)
+                    .map(node -> (ComboBox<java.time.LocalTime>) node)
+                    .findFirst().orElseThrow()
+                    .setValue(time);
+            return null;
+        });
+        settle();
     }
 
     long count(String styleClass) {

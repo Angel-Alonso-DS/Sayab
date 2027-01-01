@@ -36,6 +36,7 @@ public final class AgendaDialogs {
         fresh.setOnAction(e -> model.newPatient.set(true));
 
         ListView<Patients.Patient> matches = new ListView<>(model.matches);
+        matches.getStyleClass().add("lista-pacientes");
         matches.setPrefHeight(120);
         matches.setCellFactory(view -> new ListCell<>() {
             @Override
@@ -59,9 +60,9 @@ public final class AgendaDialogs {
                 Widgets.bound(model.selected.map(p -> "Elegido: " + Labels.name(p.data())),
                         "subtitulo"));
         VBox create = Widgets.column(
-                Widgets.checked("Nombre (obligatorio)", Widgets.field(model.name), invalid,
+                Widgets.checked("Nombre", Widgets.field(model.name), invalid,
                         Field.NAME, "Falta este dato."),
-                Widgets.checked("Teléfono (obligatorio)", Widgets.field(model.phone), invalid,
+                Widgets.checked("Teléfono", Widgets.field(model.phone), invalid,
                         Field.PHONE, "Falta este dato."));
         search.visibleProperty().bind(model.newPatient.not());
         search.managedProperty().bind(model.newPatient.not());

@@ -72,6 +72,9 @@ public final class PatientViews {
                 patient.state() == Patients.State.ARCHIVED ? null
                         : Widgets.button("+ Agendar cita", schedule.apply(patient.id()),
                                 "enlace"));
+        // An archived patient has no action: the column goes with them.
+        table.getColumns().getLast().visibleProperty()
+                .bind(model.filter.isNotEqualTo(Patients.Filter.ARCHIVED));
 
         return Widgets.page(Widgets.column(
                 Widgets.row(totals, gap,
@@ -86,6 +89,7 @@ public final class PatientViews {
         pages.getChildren().clear();
         int current = model.page.get();
         Button before = Widgets.button("◂", model::previous);
+        before.getStyleClass().add("flecha-pagina");
         before.setAccessibleText("Página anterior");
         before.setDisable(current == 0);
         pages.getChildren().add(before);
@@ -98,6 +102,7 @@ public final class PatientViews {
             pages.getChildren().add(button);
         }
         Button after = Widgets.button("▸", model::next);
+        after.getStyleClass().add("flecha-pagina");
         after.setAccessibleText("Página siguiente");
         after.setDisable(current + 1 >= model.pages());
         pages.getChildren().add(after);
