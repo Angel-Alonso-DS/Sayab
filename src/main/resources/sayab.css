@@ -107,9 +107,9 @@
     -fx-border-radius: 23px;
     -fx-text-fill: -sayab-texto;
     -fx-font-weight: normal;
-    -fx-font-size: 16px;
+    -fx-font-size: 15px;
     -fx-text-alignment: center;
-    -fx-padding: 13px 10px 11px 10px;
+    -fx-padding: 2px 8px 0 8px;
 }
 .button.peligro { -fx-border-color: -sayab-error; -fx-text-fill: -sayab-error; }
 .button.terciario { -fx-background-color: transparent; -fx-border-color: transparent; }
@@ -189,6 +189,7 @@
     -fx-border-radius: 23px;
 }
 .contenedor { -fx-padding: 18px 22px; }
+.contenedor.compacto { -fx-padding: 4px 16px; }
 .tarjeta { -fx-padding: 24px; }
 /* So that the scroll bar does not lie over what is at the right. */
 .pagina-con-barra { -fx-padding: 0 12px 0 0; }

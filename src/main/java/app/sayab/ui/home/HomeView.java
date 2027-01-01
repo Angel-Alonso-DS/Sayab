@@ -51,14 +51,14 @@ public final class HomeView {
         // Notes arrive in P7.
         Tables.column(recent, "Última consulta", 130, patient -> "—");
 
-        VBox visits = new VBox(8, heading("Agenda de hoy",
+        VBox visits = new VBox(4, heading("Agenda de hoy",
                 Widgets.button("+ Agendar cita", actions.schedule(), "primario")), today);
         HBox.setHgrow(visits, Priority.ALWAYS);
         visits.setMinWidth(0);
 
         Button drafts = indicator("Notas por cerrar",
                 Bindings.size(model.drafts).asString(), () -> showDrafts(model, actions));
-        VBox indicators = new VBox(10,
+        VBox indicators = new VBox(4,
                 indicator("Próxima cita", model.next, null),
                 indicator("Citas pendientes", model.pending.asString(), null),
                 indicator("Citas de hoy", model.visits.asString(), null),
@@ -66,10 +66,11 @@ public final class HomeView {
         indicators.setMinWidth(190);
         indicators.setPrefWidth(190);
 
-        VBox latest = new VBox(8, heading("Últimos pacientes",
+        VBox latest = new VBox(4, heading("Últimos pacientes",
                 Widgets.button("+ Nuevo paciente", actions.register(), "primario")), recent);
-        VBox page = Widgets.column(notices, Widgets.bound(model.error, "error"),
+        VBox page = new VBox(4, notices, Widgets.bound(model.error, "error"),
                 new HBox(20, visits, indicators), latest);
+        page.getStyleClass().add("inicio");
         return Widgets.page(page);
     }
 

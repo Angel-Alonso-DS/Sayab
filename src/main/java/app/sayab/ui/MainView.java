@@ -153,6 +153,11 @@ public final class MainView {
         }
         active.getStyleClass().add("activo");
         content.getChildren().setAll(node);
+        // Home has the most to show: less room around it (a class of the frame of the page).
+        content.getStyleClass().remove("compacto");
+        if (active == home) {
+            content.getStyleClass().add("compacto");
+        }
         clock = () -> { };
         work(null);
         pageWork = null;

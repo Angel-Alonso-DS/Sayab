@@ -293,6 +293,23 @@ class WindowTest {
         }
     }
 
+    // The prototype band takes height too. The sample day has five appointments.
+    @Test
+    void homeNeedsNoScrollBarAt1366x768Or1280x720() {
+        int run = 0;
+        for (int[] size : new int[][] {{1366, 768}, {1280, 720}}) {
+            ui.close();
+            ui = new UiDriver(temporary.resolve("home" + run++),
+                    new WindowFit(true, size[0], size[1]), true);
+            install();
+            ui.fillWithMadeUpData();
+            ui.click("Pacientes");
+            ui.click("Inicio");
+            assertTrue(ui.overflow() <= 0, size[0] + ": " + ui.overflow());
+            assertEquals(List.of(), ui.cut(), size[0] + "x" + size[1]);
+        }
+    }
+
     @Test
     void p6b01TheTextOfControlsIsCentredAndRowsKeepTheirHeight() {
         install();

@@ -426,6 +426,19 @@ final class UiDriver implements AutoCloseable {
         return false;
     }
 
+    /** How much taller the page is than what is seen of it; 0 or less when all of it fits. */
+    double overflow() {
+        settle();
+        return fx(() -> {
+            ScrollPane page = (ScrollPane) nodes().stream()
+                    .filter(node -> node instanceof ScrollPane scroll
+                            && scroll.getContent().getStyleClass().contains("pagina-con-barra"))
+                    .findFirst().orElseThrow();
+            return page.getContent().getLayoutBounds().getHeight()
+                    - page.getViewportBounds().getHeight();
+        });
+    }
+
     long count(String styleClass) {
         return fx(() -> nodes().stream()
                 .filter(node -> node.getStyleClass().contains(styleClass))
