@@ -27,7 +27,7 @@ final class SidePanel {
     }
 
     static VBox of(AgendaModel model, LongConsumer detail) {
-        Label month = Widgets.label("", "subtitulo");
+        Label month = Widgets.label("", "subtitulo", "seccion");
         Button before = Widgets.button("‹", model::previousMonth, "flecha");
         before.setAccessibleText("Mes anterior");
         Button after = Widgets.button("›", model::nextMonth, "flecha");
@@ -71,7 +71,7 @@ final class SidePanel {
         model.todays.addListener((ListChangeListener<AgendaModel.Entry>) change -> list.run());
         list.run();
 
-        Label title = Widgets.label("Citas de hoy", "subtitulo");
+        Label title = Widgets.label("Citas de hoy", "subtitulo", "seccion");
         title.setMaxWidth(Double.MAX_VALUE);
         title.setAlignment(Pos.CENTER);
         return new VBox(8, heading, calendar, week, title, today);

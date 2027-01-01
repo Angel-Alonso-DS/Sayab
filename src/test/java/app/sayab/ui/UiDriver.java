@@ -307,13 +307,27 @@ final class UiDriver implements AutoCloseable {
         });
     }
 
-    /** The texts in sight, those of fields and tables too, that are not smoothed for an LCD. */
-    List<String> notSmoothedForLcd() {
+    /**
+     * The texts in sight, those of fields and tables too, smoothed otherwise than they should:
+     * the titles in gray, everything else for an LCD.
+     */
+    List<String> wronglySmoothed() {
+        var titles = List.of("marca", "titulo", "titulo-dialogo", "seccion");
         return fx(() -> nodes().stream()
-                .filter(node -> node instanceof Text shown
-                        && shown.getFontSmoothingType() != FontSmoothingType.LCD)
+                .filter(node -> node instanceof Text shown && shown.getFontSmoothingType()
+                        != (shown.getParent().getStyleClass().stream().anyMatch(titles::contains)
+                                ? FontSmoothingType.GRAY : FontSmoothingType.LCD))
                 .map(node -> node.getParent().getClass().getSimpleName() + " "
                         + ((Text) node).getText())
+                .toList());
+    }
+
+    /** The texts in sight smoothed in gray. */
+    List<String> inGray() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof Text shown
+                        && shown.getFontSmoothingType() == FontSmoothingType.GRAY)
+                .map(node -> ((Text) node).getText())
                 .toList());
     }
 

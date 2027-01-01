@@ -323,3 +323,5 @@
  * to reach the plain texts and those inside controls.
  */
 Text, .text { -fx-font-smoothing-type: lcd; }
+/* Titles are large enough to do without it, and show its colour fringes. */
+.marca .text, .titulo .text, .titulo-dialogo .text, .seccion .text { -fx-font-smoothing-type: gray; }

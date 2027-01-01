@@ -256,21 +256,22 @@ class WindowTest {
     }
 
     @Test
-    void everyTextIsSmoothedForAnLcdScreen() {
-        assertEquals(List.of(), ui.notSmoothedForLcd(), "primer arranque");
+    void titlesAreSmoothedInGrayAndTheRestForAnLcdScreen() {
+        assertEquals(List.of(), ui.wronglySmoothed(), "primer arranque");
         install();
         ui.fillWithMadeUpData();
         for (String page : new String[] {"Inicio", "Pacientes", "Agenda"}) {
             ui.click(page);
-            assertEquals(List.of(), ui.notSmoothedForLcd(), page);
+            assertEquals(List.of(), ui.wronglySmoothed(), page);
+            assertTrue(ui.inGray().containsAll(List.of("Sayab", page)), page + ui.inGray());
         }
         ui.click("+ Agendar cita");
-        assertEquals(List.of(), ui.notSmoothedForLcd(), "Agendar cita");
+        assertEquals(List.of(), ui.wronglySmoothed(), "Agendar cita");
         ui.escape();
         ui.click("Pacientes");
         ui.click("+ Nuevo paciente");
         ui.type(0, "Paciente");
-        assertEquals(List.of(), ui.notSmoothedForLcd(), "alta");
+        assertEquals(List.of(), ui.wronglySmoothed(), "alta");
     }
 
     // Clicks, searches and window heights; every single layout pass is looked at.

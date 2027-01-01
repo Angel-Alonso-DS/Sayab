@@ -219,9 +219,9 @@ public final class PatientViews {
                     Widgets.label(Labels.name(data), "titulo"),
                     Widgets.label(Labels.state(patient.state()), "secundario"),
                     grid,
-                    Widgets.label("Citas pendientes", "subtitulo"),
+                    Widgets.label("Citas pendientes", "subtitulo", "seccion"),
                     lines(model.pendingAppointments, "No tiene citas pendientes."),
-                    Widgets.label("Notas por cerrar", "subtitulo"),
+                    Widgets.label("Notas por cerrar", "subtitulo", "seccion"),
                     lines(model.openNotes, "No hay notas abiertas."),
                     Widgets.row(Widgets.button("Volver a pacientes", back), archive));
             if (patient.state() == Patients.State.INCOMPLETE) {

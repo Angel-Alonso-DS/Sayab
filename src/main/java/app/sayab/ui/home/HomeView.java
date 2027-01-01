@@ -88,7 +88,7 @@ public final class HomeView {
     private static HBox heading(String title, Button action) {
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
-        return Widgets.row(Widgets.label(title, "subtitulo"), gap, action);
+        return Widgets.row(Widgets.label(title, "subtitulo", "seccion"), gap, action);
     }
 
     // With nothing to open it is only a card.
