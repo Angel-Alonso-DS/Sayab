@@ -6,12 +6,11 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ### Pendiente de decisión
 
-1. **La ventana ocupa toda el área útil** (§8), también en pantallas grandes (1920×1040 a 100 %). Si debe conservar 1280×832 centrada cuando quepa, es un cambio en `WindowFit.of`.
-2. **Con un aviso en pantalla, Inicio vuelve a desplazarse:** 11 px a 1366×689 y 59 px a 1280×641 (medido forzando el aviso de respaldo atrasado). Sin aviso cabe. Alternativas no implementadas: el aviso en el encabezado, junto al nombre; las tarjetas en 2×2.
+1. **Con las dos franjas a la vez, Inicio vuelve a desplazarse:** justo después de fallar el respaldo al bloquear aparece además la franja general de la aplicación; con ella y la de respaldo atrasado sobran 15 px a 1366×689 y 63 px a 1280×641. Al cerrarla con «Entendido», cabe. No se tocó esa franja.
+2. **El aviso ya no cruza toda la página:** está sobre «Agenda de hoy», junto a las tarjetas, para que sea la tabla la que ceda la altura (§8).
 3. **Texto en gris en el botón principal.** Su sombra interior probablemente impida el suavizado LCD. Si en Windows se ve borroso, la opción es quitar la sombra (es del diseño).
 4. **Borroso aun con LCD.** En Linux, etiquetas, botones y campos ya usaban LCD por defecto. Si en Windows siguen borrosos, la causa probable es la falta de *hinting* y habría que decidir sobre las fuentes.
 5. **La barra lateral ya no sigue el diseño:** queda anclada arriba, como se pidió; el diseño pone «Sayab» en la mitad superior.
-6. **Temporizador de `Shell`** (§8): detenerlo al ocultar la ventana bajaría la memoria de las pruebas y permitiría volver a 512 MB. Es una línea en código de producción; no se aplicó.
 
 ### Decisiones aceptadas en la auditoría
 
@@ -94,13 +93,13 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew --offline check --rerun-tasks    BUILD SUCCESSFUL
-277 pruebas, 0 fallas, 0 omitidas (antes 272; 261 antes de la prueba manual)
+279 pruebas, 0 fallas, 0 omitidas (antes 277; 261 antes de la prueba manual)
 nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
 ## 5. Capturas
 
-En `capturas-p6b/`, con datos ficticios, a 1280×832 y 1280×672; además, Inicio, Pacientes, Agenda con la búsqueda abierta y Agendar a 1366×689 y 1280×641 (área de cliente con la ventana maximizada), con la franja de prototipo y 12 citas en el día. Las del diseño oficial **no se publican**; están en la copia local.
+En `capturas-p6b/`, con datos ficticios, a 1280×832 y 1280×672; además, Inicio, Pacientes, Agenda con la búsqueda abierta y Agendar a 1366×689 y 1280×641 (área de cliente con la ventana maximizada), con la franja de prototipo y 12 citas en el día; e Inicio con el aviso de respaldo atrasado (`05b`). Las del diseño oficial **no se publican**; están en la copia local.
 
 | Pantalla | Sayab | Diseño oficial (local) |
 |---|---|---|
@@ -184,7 +183,7 @@ El número es el de ejecución del flujo `windows-package`, común a todas las r
 
 1. Nitidez al 100 % y al 150 %: menú, tablas, campos, horas de la agenda, botón principal.
 2. La barra lateral no se mueve al hacer clic entre pantallas.
-3. A 1366×768 (100 %) y 1920×1080 (150 %): la ventana abre sobre toda el área útil, sin quedar tras la barra de tareas ni salirse por los lados. Inicio no tiene barra de página, ni al abrir ni maximizada; «Agenda de hoy» se desplaza sola con 12 citas.
+3. A 1366×768 (100 %) y 1920×1080 (150 %): la ventana abre maximizada; al restaurarla ocupa el área útil sin quedar tras la barra de tareas. En una pantalla mayor, al restaurar queda a 1280×832 centrada. Inicio no tiene barra de página, ni al abrir ni maximizada; «Agenda de hoy» se desplaza sola con 12 citas.
 4. Búsqueda de la Agenda: abrir, Esc, clic fuera, elegir una cita de la semana visible y otra de otra semana.
 5. Agendar y reprogramar sobre una cita existente: debe decir con quién.
 
@@ -192,25 +191,26 @@ El número es el de ejecución del flujo `windows-package`, común a todas las r
 
 ## 8. Ventana inicial, Inicio y memoria de las pruebas
 
-### Tamaño inicial de la ventana
+### Ventana inicial
 
-`WindowFit.of(x, y, ancho, alto)`, función pura sobre `Screen.getPrimary().getVisualBounds()`: la ventana, **con su barra de título**, ocupa el área útil en tamaño y posición. El mínimo es 1200×640, o el área útil si es menor; en ese caso se mantienen el aviso «Pantalla pequeña» y la ventana maximizada. Pruebas: `WindowFitTest` (1366×768 a 100 %, 1920×1080 a 150 %, una menor que el mínimo y una barra de tareas arriba o a la izquierda).
+La ventana abre **maximizada** (`stage.setMaximized(true)`). `WindowFit.of(x, y, ancho, alto)`, función pura sobre `Screen.getPrimary().getVisualBounds()`, da el tamaño y la posición al restaurar: 1280×832 centrada en el área útil si cabe entera; si no, toda el área útil. El mínimo es 1200×640, o el área útil si es menor, y en ese caso sale el aviso «Pantalla pequeña». Pruebas: `WindowFitTest` (1366×768 a 100 %, 1920×1080 a 150 %, una donde cabe el diseño, una menor que el mínimo y una barra de tareas arriba y a la izquierda).
 
-**Sin comprobar en Windows:** los bordes invisibles de las ventanas de Windows pueden dejar unos píxeles de margen. El mínimo de 1200×640 es de la ventana entera (ya lo era antes), así que al área de cliente le quedan unos píxeles menos.
+Las pruebas y capturas restauran la ventana para fijar su tamaño; **ninguna prueba comprueba que abra maximizada**. **Sin comprobar en Windows:** la apertura maximizada y el tamaño al restaurar.
 
 ### Inicio
 
-- «Agenda de hoy» ocupa la altura libre, con un mínimo de dos filas, y tiene su propia barra de desplazamiento. «Últimos pacientes» conserva sus 5 filas (`DISENO_VISUAL.md` §4.1).
+- «Agenda de hoy» ocupa la altura libre, con un mínimo de encabezado y dos filas, y tiene su propia barra de desplazamiento. «Últimos pacientes» conserva sus 5 filas (`DISENO_VISUAL.md` §4.1).
+- Los avisos de Inicio están sobre «Agenda de hoy», más bajos que antes (37 px): su altura sale de la tabla. Encima de toda la página no cabían a 1280×641: la columna de tarjetas no cede.
 - Tarjetas: nombre a 13 px y valor a 15 px. El valor va en una línea; un nombre largo en «Próxima cita» termina en «...» (completo en la tabla).
-- `homeNeedsNoScrollBarWithTwelveAppointments`: 12 citas, con franja de prototipo, a 1366×768, 1366×689, 1280×720 y 1280×641. `aLongNameInTheNextAppointment…`: nombre largo a 1280×641.
-- A 1280×641, «Agenda de hoy» muestra unas 3 filas. Los altos 689 y 641 son los que fijó el encargo, no medidos en Windows.
+- Pruebas, con 12 citas y franja de prototipo: `homeNeedsNoScrollBarWithTwelveAppointments` (1366×768, 1366×689, 1280×720 y 1280×641) y `homeNeedsNoScrollBarWithTheLateBackupNotice` (1366×689 y 1280×641; provoca el atraso de verdad, con la carpeta inservible y cuatro días sin respaldo). `aLongNameInTheNextAppointment…`: nombre largo a 1280×641.
+- A 1280×641 con el aviso, «Agenda de hoy» queda en 126 px (dos filas). Los altos 689 y 641 son los del encargo, no medidos en Windows.
+- No probado: los dos avisos de Inicio a la vez (respaldo atrasado y documentos dañados).
 
 **Error de prueba corregido:** la comprobación de textos recortados (`UiDriver.cut`) buscaba «…», pero JavaFX recorta con «...», así que nunca podía fallar. Con la comprobación corregida, las pantallas que la usan siguen sin recortes.
 
-### Por qué la memoria de las pruebas subió a 1 GB
+### Memoria de las pruebas
 
-- `Shell.begin()` arranca un `Timeline` de un segundo sin fin. JavaFX retiene la animación mientras corre, y con ella la ventana y toda su escena. Las pruebas abren muchas ventanas en una misma JVM (39 en la suite) y cerrarlas solo las oculta.
-- Medido con recolección completa tras cerrar cada ventana y sin referencias blandas: **688 MB retenidos** al final; deteniendo el temporizador al ocultar la ventana (cambio temporal), **66 MB** (pico 226).
-- Con 512 MB la suite fallaba con `OutOfMemoryError`. Hoy termina, pero al límite (511–512 MB ocupados y unas 25 recolecciones completas); no investigué por qué cabe pese a la medición anterior.
-- **Solo afecta a las pruebas:** `maxHeapSize` está en la tarea `test` de `build.gradle`. `run`, `screenshots` y `jpackage` no fijan límite (`--java-options` del instalador solo lleva `--enable-native-access`): la aplicación usa el máximo por defecto de la JVM. `MemoryTest` sigue lanzando su proceso con `-Xmx48m`.
-- La aplicación crea un solo `Shell` y termina al cerrarlo, así que esta retención no se acumula en ella. No revisé la memoria tras muchos ciclos de cerrar e iniciar sesión.
+- **Causa:** `Shell.begin()` arrancaba un `Timeline` de un segundo sin fin. JavaFX retiene la animación mientras corre, y con ella la ventana y su escena. Las pruebas abren muchas ventanas en una misma JVM y cerrarlas solo las oculta. Con recolección completa y sin referencias blandas quedaban retenidos 688 MB al final; deteniendo el temporizador, 66 MB (pico 226).
+- **Corrección:** el temporizador se detiene al ocultar la ventana. Se quitó `maxHeapSize = '1g'`: las pruebas usan los 512 MB por defecto de Gradle.
+- Dos corridas de `check` con `Heap Max Capacity: 512M`: 279 en verde, con 4 a 6 recolecciones completas (antes unas 25). Algunas dejan hasta 494 MB y una posterior baja a 46 MB: el resto son referencias blandas que la JVM descarta cuando le falta sitio.
+- La aplicación crea un solo `Shell` y termina al cerrarlo; para ella no cambia nada y `maxHeapSize` nunca le afectó (el instalador no fija límite).
