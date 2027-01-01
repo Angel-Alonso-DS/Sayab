@@ -7,12 +7,15 @@ import app.sayab.security.Session;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
 import app.sayab.ui.SessionController;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.random.RandomGenerator;
+import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -47,6 +50,8 @@ public final class FirstStartModel {
     public final ObjectProperty<Path> backupFile = new SimpleObjectProperty<>();
     public final BooleanProperty withCode = new SimpleBooleanProperty();
     public final StringProperty secret = new SimpleStringProperty("");
+    /** Where the dialog of another file opens; looked up away from the interface thread. */
+    public final ObjectProperty<Path> browseFrom = new SimpleObjectProperty<>();
 
     private final AppContext context;
     private final SessionController controller;
@@ -110,14 +115,19 @@ public final class FirstStartModel {
                 new Profile.Doctor(doctorName.get().strip(), licence.get().strip());
         String name = username.get();
         char[] secretPassword = password.get().toCharArray();
+        // What was prepared before going back keeps its code: it may be written down already.
+        Access.FirstStart former = prepared;
         context.worker().run(() -> {
             try {
-                return context.access().prepareFirstStart(doctor, name, secretPassword);
+                return context.access().prepareFirstStart(doctor, name, secretPassword, former);
             } finally {
                 Arrays.fill(secretPassword, '\0');
             }
         }, start -> {
             working = false;
+            if (former != null) {
+                former.close();
+            }
             prepared = start;
             code.set(new String(start.recoveryCode()));
             int first = random.nextInt(groups());
@@ -178,7 +188,8 @@ public final class FirstStartModel {
         if (now == Step.CONFIRM) {
             step.set(Step.CODE);
         } else if (now == Step.CODE) {
-            forget();
+            // Out of sight, and kept: going on again shows the same one.
+            code.set("");
             step.set(Step.ACCOUNT);
         } else if (now == Step.ACCOUNT) {
             step.set(Step.DOCTOR);
@@ -200,13 +211,30 @@ public final class FirstStartModel {
         error.set(null);
         secret.set("");
         step.set(Step.RESTORE);
-        context.folders().suggestedBackupFolder().ifPresent(folder -> context.worker().run(
+        Optional<Path> suggested = context.folders().suggestedBackupFolder();
+        context.worker().run(
+                () -> browseStart(suggested, Path.of(System.getProperty("user.home"))),
+                browseFrom::set, failure -> { });
+        suggested.ifPresent(folder -> context.worker().run(
                 () -> Restore.available(folder), found -> {
                     backups.setAll(found);
                     if (backupFile.get() == null && !found.isEmpty()) {
                         backupFile.set(found.getFirst().file());
                     }
                 }, this::fail));
+    }
+
+    /**
+     * The folder of backups, which is in that of OneDrive; if it is not there, that of OneDrive;
+     * and if neither, the personal one. The folder chosen in a former installation is written
+     * inside its database, which cannot be read before restoring it.
+     */
+    static Path browseStart(Optional<Path> suggested, Path home) {
+        return suggested
+                .flatMap(folder -> Stream.of(folder, folder.getParent())
+                        .filter(one -> one != null && Files.isDirectory(one))
+                        .findFirst())
+                .orElse(home);
     }
 
     /** With the recovery code, a new password has to be set to get in. */

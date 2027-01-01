@@ -66,6 +66,15 @@ public final class Access {
      */
     public FirstStart prepareFirstStart(Profile.Doctor doctor, String username,
             char[] password) {
+        return prepareFirstStart(doctor, username, password, null);
+    }
+
+    /**
+     * The same, keeping the code of {@code former}, if any: going back to change the account does
+     * not change a code that may already be written down. The former one is left to the caller.
+     */
+    public FirstStart prepareFirstStart(Profile.Doctor doctor, String username,
+            char[] password, FirstStart former) {
         requireNotInstalled();
         String name = username == null ? "" : clean(username);
         if (name.isEmpty() || name.length() > 100) {
@@ -76,7 +85,8 @@ public final class Access {
             throw new AccessException.NotAccepted("Faltan el nombre o la cédula profesional.");
         }
         PasswordPolicy.check(password, name, doctor.name());
-        return new FirstStart(doctor, name, password.clone());
+        return new FirstStart(doctor, name, password.clone(),
+                former == null ? RecoveryCode.generate() : former.recoveryCode());
     }
 
     /** A first start waiting for the recovery code to be confirmed. */
@@ -85,10 +95,12 @@ public final class Access {
         private final Profile.Doctor doctor;
         private final String username;
         private final char[] password;
-        private final char[] code = RecoveryCode.generate();
+        private final char[] code;
         private boolean used;
 
-        private FirstStart(Profile.Doctor doctor, String username, char[] password) {
+        private FirstStart(Profile.Doctor doctor, String username, char[] password,
+                char[] code) {
+            this.code = code;
             this.doctor = doctor;
             this.username = username;
             this.password = password;

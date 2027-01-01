@@ -118,6 +118,10 @@ public final class AccessViews {
                     FileChooser chooser = new FileChooser();
                     chooser.getExtensionFilters().add(
                             new FileChooser.ExtensionFilter("Respaldos", "*.sayabbak"));
+                    Path from = model.browseFrom.get();
+                    if (from != null) {
+                        chooser.setInitialDirectory(from.toFile());
+                    }
                     File file = chooser.showOpenDialog(window);
                     if (file != null) {
                         model.backupFile.set(file.toPath());
