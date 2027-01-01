@@ -39,6 +39,10 @@ public final class AgendaDialogs {
         ListView<Patients.Patient> matches = new ListView<>(model.matches);
         matches.getStyleClass().add("lista-pacientes");
         matches.setPrefHeight(120);
+        var hint = Widgets.label("", "secundario");
+        hint.textProperty().bind(model.query.map(
+                text -> text.isBlank() ? "Escriba el nombre o el teléfono del paciente." : ""));
+        matches.setPlaceholder(hint);
         matches.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(Patients.Patient patient, boolean empty) {
