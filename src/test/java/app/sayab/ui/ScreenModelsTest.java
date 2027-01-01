@@ -2,6 +2,7 @@ package app.sayab.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.TestData;
@@ -262,8 +263,9 @@ class ScreenModelsTest extends ModelTestBase {
         form.birth.text.set("31/02/1980");
         form.save();
         settle();
-        assertEquals("La fecha de nacimiento no es válida. Escríbala como dd/mm/aaaa.",
-                form.error.get());
+        // Said under the field, not at the foot.
+        assertNull(form.error.get());
+        assertTrue(form.invalid.contains(PatientFormModel.Field.BIRTH_DATE));
         assertEquals(0, saved.get());
 
         form.birth.text.set("5/3/1980");

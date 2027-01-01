@@ -9,6 +9,9 @@ public final class DateText {
 
     private static final Pattern SHORT_YEAR = Pattern.compile("(\\d{1,2}/\\d{1,2}/)(\\d{2})");
 
+    private static final Pattern WHOLE =
+            Pattern.compile("\\d{1,2}/\\d{1,2}/(\\d{2}|\\d{4})");
+
     private DateText() {
     }
 
@@ -45,6 +48,12 @@ public final class DateText {
             }
         }
         return shown.toString();
+    }
+
+    /** What to say of a text that is in the field and is no date. */
+    public static String problem(String text) {
+        return WHOLE.matcher(text.strip()).matches()
+                ? "Esa fecha no existe." : "Escriba una fecha como dd/mm/aaaa.";
     }
 
     /**

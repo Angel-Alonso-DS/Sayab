@@ -457,7 +457,7 @@ class WindowTest {
 
         ui.typeTime("2460");
         ui.click("Agendar");
-        assertTrue(ui.text().contains("La hora no es válida."), ui.text());
+        assertTrue(ui.text().contains("La hora va de 00:00 a 23:59."), ui.text());
         assertFalse(ui.text().contains("Falta"), ui.text());
 
         ui.typeTime("1815");

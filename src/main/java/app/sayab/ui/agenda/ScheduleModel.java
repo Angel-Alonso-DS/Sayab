@@ -10,9 +10,8 @@ import app.sayab.ui.common.TimeInput;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.StringJoiner;
+import java.util.EnumSet;
+import java.util.Set;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -122,47 +121,33 @@ public final class ScheduleModel implements Unsaved {
         }, this::fail);
     }
 
-    // Marks and names only what is missing.
+    // Marks what is missing or wrong. Each field says its own; the foot of the form does not.
     private boolean validate() {
         boolean badDate = !day.commit();
-        // Its own field says what is wrong with it.
         boolean badTime = !clock.commit();
-        Map<Field, String> missing = new LinkedHashMap<>();
-        if (date.get() == null && !badDate) {
-            missing.put(Field.DATE, "fecha");
+        Set<Field> wanting = EnumSet.noneOf(Field.class);
+        if (date.get() == null) {
+            wanting.add(Field.DATE);
         }
+        // The time field writes its own reason when what is typed is no time.
         if (time.get() == null && !badTime) {
-            missing.put(Field.TIME, "hora");
+            wanting.add(Field.TIME);
         }
         if (!newPatient.get()) {
             if (selected.get() == null) {
-                missing.put(Field.PATIENT, "elegir un paciente");
+                wanting.add(Field.PATIENT);
             }
         } else {
             if (name.get().isBlank()) {
-                missing.put(Field.NAME, "nombre");
+                wanting.add(Field.NAME);
             }
             if (phone.get().isBlank()) {
-                missing.put(Field.PHONE, "teléfono");
+                wanting.add(Field.PHONE);
             }
         }
         invalid.clear();
-        invalid.addAll(missing.keySet());
-        StringJoiner message = new StringJoiner(" ");
-        if (!missing.isEmpty()) {
-            message.add("Falta: " + String.join(", ", missing.values()) + ".");
-        }
-        if (badDate) {
-            invalid.add(Field.DATE);
-            message.add("La fecha no es válida. Escríbala como dd/mm/aaaa.");
-        }
-        if (badTime) {
-            message.add("La hora no es válida. Va de 00:00 a 23:59.");
-        }
-        if (message.length() > 0) {
-            error.set(message.toString());
-        }
-        return invalid.isEmpty() && !badTime;
+        invalid.addAll(wanting);
+        return !badDate && !badTime && wanting.isEmpty();
     }
 
     public void saveDespiteDuplicates() {

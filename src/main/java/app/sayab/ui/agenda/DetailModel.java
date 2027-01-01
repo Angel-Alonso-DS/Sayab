@@ -6,6 +6,7 @@ import app.sayab.clinic.Patients;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
 import app.sayab.ui.common.DateInput;
+import app.sayab.ui.common.DateText;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.TimeInput;
@@ -79,14 +80,11 @@ public final class DetailModel {
     }
 
     public void reschedule() {
-        if (!day.commit()) {
-            error.set("La fecha no es válida. Escríbala como dd/mm/aaaa.");
-            return;
-        }
+        boolean goodDate = day.commit();
         boolean goodTime = clock.commit();
-        // An empty field says so under it.
+        // What is wrong with a field is said under it, and only there.
         if (date.get() == null) {
-            day.error.set(MISSING);
+            day.error.set(goodDate ? MISSING : DateText.problem(day.text.get()));
         }
         if (goodTime && time.get() == null) {
             clock.error.set(MISSING);

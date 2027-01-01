@@ -254,8 +254,8 @@ public final class Widgets {
 
     /** Why a date field that is marked is wanting: nothing in it, or not a date. */
     public static ObservableValue<String> dateReason(DateInput input) {
-        return input.text.map(text -> text.isBlank()
-                ? "Falta este dato." : "Escriba una fecha como dd/mm/aaaa.");
+        return input.text.map(
+                text -> text.isBlank() ? "Falta este dato." : DateText.problem(text));
     }
 
     /** Accepts a date typed as 05031980 or 5/3/80; the bars are put in as it is typed. */

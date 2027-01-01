@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -26,6 +27,8 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -169,9 +172,154 @@ class ControlsTest {
         ui.click("+ Nuevo paciente");
         ui.click("Guardar paciente");
         assertFalse(ui.text().contains("dd/mm/aaaa.\n"), ui.text());
-        ui.type(4, "31/02/2000");
+        ui.type(4, "31/02");
         ui.click("Guardar paciente");
         assertTrue(ui.text().contains("Escriba una fecha como dd/mm/aaaa."), ui.text());
+    }
+
+    @Test
+    void aDateThatDoesNotExistIsSaidOnceUnderItsField() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Pacientes");
+        ui.click("+ Nuevo paciente");
+        ui.type(0, "Paciente");
+        ui.type(1, "555-000-0007");
+        ui.type(2, "Nuevo");
+        ui.choose("Femenino");
+        ui.select(0);
+        ui.type(4, "31/02/2027");
+        ui.click("Guardar paciente");
+        assertOnceAndNothingElse("Esa fecha no existe.");
+        ui.click("Cancelar");
+        ui.click("Descartar");
+
+        ui.click("Agenda");
+        ui.click("+ Agendar cita");
+        ui.choose("Paciente nuevo");
+        ui.type(3, "Nombre Nuevo");
+        ui.type(4, "555-000-0042");
+        ui.type(1, "31/02/2027");
+        ui.click("Agendar");
+        assertOnceAndNothingElse("Esa fecha no existe.");
+        ui.escape();
+        ui.click("Descartar");
+
+        long appointment = ui.appointmentId(4);
+        ui.run(() -> ui.shell.main().showDetail(appointment));
+        DatePicker day = ui.first(DatePicker.class, picker -> true);
+        ui.run(() -> day.getEditor().setText("31/02/2027"));
+        ui.click("Reprogramar");
+        assertOnceAndNothingElse("Esa fecha no existe.");
+    }
+
+    private void assertOnceAndNothingElse(String message) {
+        List<String> errors = UiDriver.fx(() -> ui.shell.scene().getRoot().lookupAll(".error")
+                .stream().filter(Label.class::isInstance).map(Label.class::cast)
+                .filter(label -> inSight(label) && !label.getText().isEmpty())
+                .map(Label::getText).toList());
+        assertEquals(List.of(message), errors);
+    }
+
+    private static boolean inSight(Node node) {
+        for (Node one = node; one != null; one = one.getParent()) {
+            if (!one.isVisible()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Test
+    void theFootOfTheAppointmentFormDoesNotRepeatWhatTheFieldsSay() {
+        install();
+        ui.click("Agenda");
+        ui.click("+ Agendar cita");
+        ui.click("Agendar");
+        assertTrue(ui.text().contains("Elija un paciente de la lista."), ui.text());
+        assertFalse(ui.text().contains("Falta:"), ui.text());
+    }
+
+    @Test
+    void theListOfTheAppointmentFormSaysWhatToTypeBeforeASearch() {
+        install();
+        ui.click("Agenda");
+        ui.click("+ Agendar cita");
+        String hint = "Escriba el nombre o el teléfono del paciente.";
+        assertTrue(ui.text().contains(hint), ui.text());
+        ui.type(3, "Nadie");
+        assertFalse(ui.text().contains(hint), ui.text());
+    }
+
+    @Test
+    void theRingGoesBackWithTheFocusOnlyIfAKeyClosedTheDialog() {
+        install();
+        ui.click("Agenda");
+        Button opener = ui.first(Button.class, button -> "+ Agendar cita".equals(button.getText()));
+        var ring = PseudoClass.getPseudoClass("foco-teclado");
+        for (KeyCode key : new KeyCode[] {KeyCode.ESCAPE, KeyCode.SPACE, KeyCode.ENTER}) {
+            ui.focus(opener);
+            ui.click("+ Agendar cita");
+            ui.focus(ui.first(Button.class, button -> "Cancelar".equals(button.getText())));
+            ui.keys(key);
+            assertEquals(opener, ui.focusOwner(), key.toString());
+            assertTrue(opener.getPseudoClassStates().contains(ring), key.toString());
+            // The frame itself: three fills, the first of the primary colour, 4 px outside.
+            var fills = UiDriver.fx(() -> opener.getBackground().getFills());
+            assertEquals(Color.web("#243B8F"), fills.getFirst().getFill());
+            assertEquals(-4, fills.getFirst().getInsets().getTop());
+        }
+
+        // A click anywhere takes it away.
+        press(ui.shell.scene().getRoot());
+        assertFalse(opener.getPseudoClassStates().contains(ring));
+
+        // Losing the focus too.
+        ui.focus(opener);
+        ui.click("+ Agendar cita");
+        ui.keys(KeyCode.ESCAPE);
+        assertTrue(opener.getPseudoClassStates().contains(ring));
+        ui.focus(ui.first(Button.class, button -> "Día".equals(button.getText())));
+        assertFalse(opener.getPseudoClassStates().contains(ring));
+
+        // Closed with the mouse: the focus, without the ring.
+        ui.focus(opener);
+        ui.click("+ Agendar cita");
+        press(ui.shell.main().overlay().node());
+        ui.click("Cancelar");
+        assertEquals(opener, ui.focusOwner());
+        assertFalse(opener.getPseudoClassStates().contains(ring));
+    }
+
+    private void press(Node node) {
+        ui.run(() -> node.fireEvent(new MouseEvent(MouseEvent.MOUSE_PRESSED, 1, 1, 1, 1,
+                MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, true,
+                false, true, null)));
+    }
+
+    // Going back from the code and on again, with another password: the same code, and it opens.
+    @Test
+    void theCodeDoesNotChangeWhileTheSettingUpLastsAndOpensTheData() {
+        String code = ui.firstStartUpToCode("usuaria", PASSWORD);
+        ui.click("Atrás");
+        ui.click("Atrás");
+        ui.click("Continuar");
+        String other = "otra frase de prueba";
+        ui.type(1, other);
+        ui.type(2, other);
+        ui.click("Continuar");
+        Label shown = ui.first(Label.class, label -> label.getStyleClass().contains("codigo"));
+        assertEquals(code, shown.getText());
+
+        ui.confirmCode(code);
+        ui.click("Usar esta carpeta");
+        ui.click("Cerrar sesión");
+        ui.click("¿Olvidó su contraseña?");
+        ui.type(0, code);
+        ui.type(1, "una tercera frase");
+        ui.type(2, "una tercera frase");
+        ui.click("Entrar");
+        assertEquals(SessionController.State.OPEN, ui.state());
     }
 
     @Test

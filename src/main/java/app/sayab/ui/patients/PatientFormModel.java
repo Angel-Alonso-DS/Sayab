@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.function.LongConsumer;
 import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
@@ -113,16 +112,12 @@ public final class PatientFormModel implements Unsaved {
         }
         invalid.clear();
         invalid.addAll(missing);
-        StringJoiner message = new StringJoiner(" ");
+        // The foot only points to the fields marked as missing; each says its own.
         if (!missing.isEmpty()) {
-            message.add("Complete los datos marcados en rojo.");
+            error.set("Complete los datos marcados en rojo.");
         }
         if (badDate) {
             invalid.add(Field.BIRTH_DATE);
-            message.add("La fecha de nacimiento no es válida. Escríbala como dd/mm/aaaa.");
-        }
-        if (message.length() > 0) {
-            error.set(message.toString());
         }
         return invalid.isEmpty();
     }
