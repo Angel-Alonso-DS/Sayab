@@ -263,6 +263,8 @@ class ControlsTest {
         Label shown = ui.first(Label.class, label -> label.getStyleClass().contains("codigo"));
         assertEquals("Monospaced", shown.getFont().getFamily());
         assertFalse(ui.text().contains("Escriba el grupo"));
+        assertTrue(ui.text().contains("Al terminar esta configuración ya no se vuelve a mostrar."),
+                ui.text());
 
         ui.click("Ya lo anoté");
         assertFalse(ui.text().contains(code), ui.text());
@@ -298,6 +300,41 @@ class ControlsTest {
                 "Próxima cita: 10:00 con Paciente"), cards.stream()
                 .filter(VBox.class::isInstance)
                 .map(Node::getAccessibleText).sorted().toList());
+    }
+
+    @Test
+    void aListWithoutAnyPatientSaysSo() {
+        install();
+        ui.click("Pacientes");
+        assertTrue(ui.text().contains("Todavía no hay pacientes."), ui.text());
+    }
+
+    @Test
+    void aSearchThatMatchesNoPatientSaysSo() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Pacientes");
+        ui.type(0, "Nadie");
+        assertTrue(ui.text().contains("Ningún paciente coincide con la búsqueda."), ui.text());
+    }
+
+    @Test
+    void anEmptyListOfArchivedPatientsSaysSo() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Pacientes");
+        ui.select(1);
+        assertTrue(ui.text().contains("No hay pacientes archivados."), ui.text());
+    }
+
+    @Test
+    void aSearchOfTheAgendaWithNothingPendingSaysSo() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        ui.type(0, "Nadie");
+        assertTrue(ui.text().contains("Ningún paciente con ese nombre tiene citas pendientes."),
+                ui.text());
     }
 
     @Test

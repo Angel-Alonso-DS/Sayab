@@ -14,6 +14,7 @@ import java.util.function.LongFunction;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.control.Button;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
@@ -56,7 +57,8 @@ public final class PatientViews {
         number.run();
 
         TableView<Patients.Patient> table = Tables.of(model.rows,
-                patient -> open.accept(patient.id()), "Sin resultados.");
+                patient -> open.accept(patient.id()), "");
+        ((Label) table.getPlaceholder()).textProperty().bind(model.empty);
         Tables.drawn(table, "Nombre", 420, patient -> {
             HBox name = Widgets.row(Widgets.label(Labels.name(patient.data())));
             if (patient.state() == Patients.State.INCOMPLETE) {

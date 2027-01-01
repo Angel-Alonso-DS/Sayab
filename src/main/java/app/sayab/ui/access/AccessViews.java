@@ -54,7 +54,8 @@ public final class AccessViews {
                 case CODE -> body.getChildren().setAll(
                         Widgets.label("Código de recuperación", "titulo"),
                         Widgets.label("Anótelo en papel y guárdelo. Es la única forma de entrar"
-                                + " si olvida la contraseña. No se vuelve a mostrar."),
+                                + " si olvida la contraseña. Al terminar esta configuración ya no"
+                                + " se vuelve a mostrar."),
                         Widgets.bound(model.code, "codigo"),
                         Widgets.row(Widgets.button("Atrás", model::back),
                                 Widgets.primary("Ya lo anoté", model::codeNoted, busy)));

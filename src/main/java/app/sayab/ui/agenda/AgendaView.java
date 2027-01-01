@@ -190,7 +190,10 @@ public final class AgendaView {
                 results.getChildren().add(row);
             });
             if (model.nothingFound.get()) {
-                results.getChildren().add(Widgets.label("Sin citas pendientes.", "secundario"));
+                Label none = Widgets.label(
+                        "Ningún paciente con ese nombre tiene citas pendientes.", "secundario");
+                none.setWrapText(true);
+                results.getChildren().add(none);
             }
         };
         model.found.addListener((ListChangeListener<AgendaModel.Entry>) change -> fill.run());

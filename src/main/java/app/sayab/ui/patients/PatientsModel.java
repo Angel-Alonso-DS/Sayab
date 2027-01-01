@@ -33,6 +33,8 @@ public final class PatientsModel {
     public final ObjectProperty<Patients.Counts> counts =
             new SimpleObjectProperty<>(new Patients.Counts(0, 0, 0));
     public final StringProperty error = new SimpleStringProperty();
+    /** What the table says when it has no rows. */
+    public final StringProperty empty = new SimpleStringProperty("");
 
     private final AppContext context;
     private int latest;
@@ -73,9 +75,23 @@ public final class PatientsModel {
                 load();
                 return;
             }
+            empty.set(emptyText(loaded.counts(), text, wanted));
             rows.setAll(loaded.found().patients());
             error.set(null);
         }, failure -> error.set(Messages.of(failure)));
+    }
+
+    // Why there is nothing: no patient yet, none that matches, or none archived.
+    private static String emptyText(Patients.Counts counts, String text, Patients.Filter filter) {
+        if (counts.total() == 0) {
+            return "Todavía no hay pacientes.";
+        }
+        if (!text.isBlank()) {
+            return "Ningún paciente coincide con la búsqueda.";
+        }
+        // All of them archived: none of the three applies to the list of the active ones.
+        return filter == Patients.Filter.ARCHIVED ? "No hay pacientes archivados."
+                : "Sin resultados.";
     }
 
     public String age(Patients.Patient patient) {
