@@ -271,6 +271,28 @@ class WindowTest {
         assertEquals(List.of(), ui.notSmoothedForLcd(), "alta");
     }
 
+    // Clicks, searches and window heights; every single layout pass is looked at.
+    @Test
+    void theSideMenuStaysWhereItIsWhateverIsClickedOrSearched() {
+        int run = 0;
+        for (int height : new int[] {832, 672, 640}) {
+            ui.close();
+            ui = new UiDriver(temporary.resolve("height" + run++), 1280, height);
+            install();
+            ui.fillWithMadeUpData();
+            var expected = ui.menuPositions(null, 1).getFirst();
+            var always = java.util.Collections.nCopies(5, expected);
+            for (String page : new String[] {"Agenda", "Agenda", "Inicio", "Pacientes"}) {
+                assertEquals(always, ui.menuPositions(page, 5), height + " " + page);
+            }
+            ui.click("Agenda");
+            ui.type(0, "Prueba");
+            assertEquals(always, ui.menuPositions(null, 5), height + " búsqueda");
+            assertEquals(always, ui.menuPositions("Día", 5), height + " día");
+            assertEquals(1, ui.menuEntryShapes().size(), ui.menuEntryShapes().toString());
+        }
+    }
+
     @Test
     void p6b01TheTextOfControlsIsCentredAndRowsKeepTheirHeight() {
         install();

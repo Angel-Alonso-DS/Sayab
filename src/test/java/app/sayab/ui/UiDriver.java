@@ -366,6 +366,66 @@ final class UiDriver implements AutoCloseable {
                 .toList());
     }
 
+    /**
+     * Where the brand and each entry of the side menu are drawn after each of several single
+     * layout passes, the first one after clicking {@code button}; none when it is null.
+     */
+    List<List<Double>> menuPositions(String button, int passes) {
+        settle();
+        return fx(() -> {
+            if (button != null) {
+                nodes().stream()
+                        .filter(node -> node instanceof Button b && button.equals(b.getText()))
+                        .map(Button.class::cast)
+                        .findFirst().orElseThrow().fire();
+            }
+            List<List<Double>> seen = new ArrayList<>();
+            for (int i = 0; i < passes; i++) {
+                shell.scene().getRoot().applyCss();
+                shell.scene().getRoot().layout();
+                seen.add(nodes().stream()
+                        .filter(node -> node.getStyleClass().contains("marca")
+                                || node instanceof Button && inMenu(node))
+                        .map(node -> node.localToScene(node.getLayoutBounds()).getMinY())
+                        .toList());
+            }
+            return seen;
+        });
+    }
+
+    /** The space each entry of the menu takes, border and padding included, in every state. */
+    Set<String> menuEntryShapes() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof Button && inMenu(node))
+                .map(Button.class::cast)
+                .flatMap(button -> java.util.stream.Stream
+                        .of("", "hover", "pressed", "armed", "focused", "focus-visible")
+                        .map(state -> {
+                            var pseudo = state.isEmpty() ? null
+                                    : javafx.css.PseudoClass.getPseudoClass(state);
+                            if (!state.isEmpty()) {
+                                button.pseudoClassStateChanged(pseudo, true);
+                            }
+                            button.applyCss();
+                            String shape = button.getInsets() + " " + button.prefHeight(-1);
+                            if (!state.isEmpty()) {
+                                button.pseudoClassStateChanged(pseudo, false);
+                            }
+                            button.applyCss();
+                            return shape;
+                        }))
+                .collect(Collectors.toSet()));
+    }
+
+    private static boolean inMenu(Node node) {
+        for (Node parent = node.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent.getStyleClass().contains("menu")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     long count(String styleClass) {
         return fx(() -> nodes().stream()
                 .filter(node -> node.getStyleClass().contains(styleClass))

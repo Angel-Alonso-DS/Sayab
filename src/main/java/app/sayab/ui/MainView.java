@@ -61,18 +61,13 @@ public final class MainView {
         home = entry("Inicio", Icons.HOME, () -> leave(this::showHome));
         patients = entry("Pacientes", Icons.PATIENTS, () -> leave(this::showPatients));
         agenda = entry("Agenda", Icons.AGENDA, () -> leave(this::showAgenda));
-        Region above = new Region();
         Region between = new Region();
         between.setMinHeight(48);
-        Region below = new Region();
-        VBox.setVgrow(above, Priority.ALWAYS);
-        VBox.setVgrow(below, Priority.ALWAYS);
-        // The brand sits in the upper half, as in the design.
-        below.prefHeightProperty().bind(above.heightProperty());
-        VBox menu = new VBox(6, above, Widgets.label("Sayab", "marca"), home, patients, agenda,
+        // Anchored at the top: no place in it depends on the height or on the page.
+        VBox menu = new VBox(6, Widgets.label("Sayab", "marca"), home, patients, agenda,
                 between, later("Perfil", Icons.PROFILE),
                 later("Configuración", Icons.SETTINGS),
-                entry("Cerrar sesión", Icons.LOGOUT, controller::requestLogout), below);
+                entry("Cerrar sesión", Icons.LOGOUT, controller::requestLogout));
         menu.getStyleClass().add("menu");
         menu.setMinWidth(Region.USE_PREF_SIZE);
 
