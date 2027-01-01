@@ -10,6 +10,8 @@ import app.sayab.clinic.Patients;
 import app.sayab.ui.common.Widgets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Insets;
@@ -335,6 +337,70 @@ class ControlsTest {
         ui.type(0, "Nadie");
         assertTrue(ui.text().contains("Ningún paciente con ese nombre tiene citas pendientes."),
                 ui.text());
+    }
+
+    // Patients by surname "Apellido 01", "Apellido 02"…, all with "Buscada" in their name.
+    private List<Long> patientsToSearch(int count) {
+        return ui.onWorker(() -> {
+            var patients = ui.contextForTests().clinic().patients();
+            var ids = new ArrayList<Long>();
+            for (int i = 1; i <= count; i++) {
+                ids.add(patients.createIncomplete("Buscada %02d".formatted(i),
+                        "555-000-%04d".formatted(i)).id());
+            }
+            return ids;
+        });
+    }
+
+    private void schedule(List<Long> patients) {
+        ui.onWorker(() -> {
+            var appointments = ui.contextForTests().clinic().appointments();
+            LocalDateTime first = LocalDateTime.now(ui.clock).plusDays(1).withHour(9)
+                    .withMinute(0).withSecond(0).withNano(0);
+            for (int i = 0; i < patients.size(); i++) {
+                appointments.schedule(patients.get(i), first.plusDays(i));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void theSearchOfTheAgendaLooksAmongAllThePatientsThatMatch() {
+        install();
+        List<Long> ids = patientsToSearch(12);
+        schedule(List.of(ids.getLast()));
+        ui.click("Agenda");
+        ui.type(0, "Buscada");
+        assertTrue(ui.text().contains("Buscada 12, "), ui.text());
+        assertFalse(ui.text().contains("tiene citas pendientes"), ui.text());
+        assertFalse(ui.text().contains("Hay más citas"), ui.text());
+    }
+
+    @Test
+    void theSearchOfTheAgendaShowsEightAppointmentsAndSaysThereAreMore() {
+        install();
+        schedule(patientsToSearch(9));
+        ui.click("Agenda");
+        ui.type(0, "Buscada");
+        long listed = UiDriver.fx(() -> ui.shell.scene().getRoot()
+                .lookupAll(".resultados .renglon").stream().count());
+        assertEquals(8, listed);
+        assertTrue(ui.text().contains("Hay más citas; escriba más del nombre para acotar."),
+                ui.text());
+        ui.type(0, "Buscada 09");
+        assertFalse(ui.text().contains("Hay más citas"), ui.text());
+    }
+
+    @Test
+    void anEmptyListOfActivePatientsWithArchivedOnesSaysSo() {
+        install();
+        List<Long> ids = patientsToSearch(1);
+        ui.onWorker(() -> {
+            ui.contextForTests().clinic().patients().archive(ids.getFirst(), false);
+            return null;
+        });
+        ui.click("Pacientes");
+        assertTrue(ui.text().contains("No hay pacientes activos."), ui.text());
     }
 
     @Test

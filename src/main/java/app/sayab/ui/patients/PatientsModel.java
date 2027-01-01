@@ -81,7 +81,7 @@ public final class PatientsModel {
         }, failure -> error.set(Messages.of(failure)));
     }
 
-    // Why there is nothing: no patient yet, none that matches, or none archived.
+    // Why there is nothing: no patient yet, none that matches, or none of that kind.
     private static String emptyText(Patients.Counts counts, String text, Patients.Filter filter) {
         if (counts.total() == 0) {
             return "Todavía no hay pacientes.";
@@ -89,9 +89,9 @@ public final class PatientsModel {
         if (!text.isBlank()) {
             return "Ningún paciente coincide con la búsqueda.";
         }
-        // All of them archived: none of the three applies to the list of the active ones.
+        // With patients and no search, the list in sight is the one without any.
         return filter == Patients.Filter.ARCHIVED ? "No hay pacientes archivados."
-                : "Sin resultados.";
+                : "No hay pacientes activos.";
     }
 
     public String age(Patients.Patient patient) {

@@ -189,6 +189,12 @@ public final class AgendaView {
                 }
                 results.getChildren().add(row);
             });
+            if (model.moreFound.get()) {
+                Label more = Widgets.label(
+                        "Hay más citas; escriba más del nombre para acotar.", "secundario");
+                more.setWrapText(true);
+                results.getChildren().add(more);
+            }
             if (model.nothingFound.get()) {
                 Label none = Widgets.label(
                         "Ningún paciente con ese nombre tiene citas pendientes.", "secundario");

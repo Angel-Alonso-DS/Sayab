@@ -48,8 +48,8 @@ public final class AgendaModel {
         }
     }
 
-    /** How many patients a search looks into. */
-    private static final int SEARCHED = 8;
+    /** How many appointments a search shows. */
+    private static final int LISTED = 8;
 
     public final BooleanProperty weekly = new SimpleBooleanProperty(true);
     public final ObjectProperty<LocalDate> anchor = new SimpleObjectProperty<>();
@@ -58,9 +58,11 @@ public final class AgendaModel {
     public final ObjectProperty<Shown> shown = new SimpleObjectProperty<>();
     public final ObservableList<Entry> todays = FXCollections.observableArrayList();
     public final StringProperty query = new SimpleStringProperty("");
-    /** The pending appointments of the patients that match the query. */
+    /** The first pending appointments of all the patients that match the query. */
     public final ObservableList<Entry> found = FXCollections.observableArrayList();
     public final BooleanProperty nothingFound = new SimpleBooleanProperty();
+    /** There are more appointments than those listed. */
+    public final BooleanProperty moreFound = new SimpleBooleanProperty();
     /** The appointment that was searched for; 0 for none. */
     public final LongProperty highlighted = new SimpleLongProperty();
     public final StringProperty error = new SimpleStringProperty();
@@ -155,12 +157,13 @@ public final class AgendaModel {
         int request = ++latestSearch;
         nothingFound.set(false);
         if (text.isBlank()) {
+            moreFound.set(false);
             found.clear();
             return;
         }
         context.worker().run(() -> {
             Clinic clinic = context.clinic();
-            return clinic.patients().search(text, Patients.Filter.ACTIVE, 0, SEARCHED)
+            return clinic.patients().search(text, Patients.Filter.ACTIVE, 0, Integer.MAX_VALUE)
                     .patients().stream()
                     .flatMap(patient -> clinic.appointments().pendingOf(patient.id()).stream()
                             .map(a -> new Entry(a.id(), a.start(), Labels.name(patient.data()))))
@@ -168,7 +171,9 @@ public final class AgendaModel {
                     .toList();
         }, result -> {
             if (request == latestSearch) {
-                found.setAll(result);
+                // Before the list: it is drawn when the list changes.
+                moreFound.set(result.size() > LISTED);
+                found.setAll(result.subList(0, Math.min(LISTED, result.size())));
                 nothingFound.set(result.isEmpty());
             }
         }, failure -> error.set(Messages.of(failure)));
