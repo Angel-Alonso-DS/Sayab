@@ -8,7 +8,9 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 **De D-046 y D-047**
 
-- **«Complete los datos marcados en rojo.»** se aplicó al alta y a completar datos. «Agendar cita» y «Sus datos» conservan «Falta: …».
+- **«Complete los datos marcados en rojo.»** se conserva arriba en el alta y al completar datos: señala los campos, no repite sus mensajes. «Sus datos» (primer arranque) conserva «Falta: …», porque sus campos no tienen mensaje propio.
+- **Restaurar, «carpeta de respaldos configurada»:** la que elige la usuaria se guarda dentro de la base cifrada, que no se puede leer antes de restaurar. Se usa la carpeta por defecto (`OneDrive\Sayab Respaldos`), luego OneDrive y luego la personal. Recordar la elegida exigiría guardarla fuera de la base.
+- **Agendar, búsqueda sin coincidencias:** la lista queda vacía, sin texto. No se pidió uno; propuesta: «Ningún paciente coincide con la búsqueda.».
 - **Listas cerradas:** ↓ ya no cambia el valor; ↑ todavía sí. No se pidió cambiarlo.
 
 **Anteriores**
@@ -101,7 +103,7 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew --offline check --rerun-tasks    BUILD SUCCESSFUL
-317 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
+323 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
 nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
@@ -285,3 +287,24 @@ Resultado informado por el usuario de la prueba anterior: el MSI se instala enci
 5. Primer arranque: los dos pasos del código. Bloqueo: equivoque la contraseña hasta la espera.
 
 **Sin comprobar en Windows:** todo lo de esta sección.
+
+### Segunda prueba en Windows (D-046 y D-047)
+
+Informado por el usuario: la tabla con la barra, Espacio, las confirmaciones y la fecha 01012027, correctos.
+
+| Punto | Cambio | Prueba |
+|---|---|---|
+| Marco del foco | JavaFX 27 no tiene API pública para pedir el foco como desde el teclado (`requestFocus()` no activa `:focus-visible`). Si lo último fue una tecla, `Overlay` añade la pseudoclase `foco-teclado`, con el mismo estilo; se quita al perder el foco y al primer clic | `theRingGoesBack…` |
+| Fecha inexistente | «Esa fecha no existe.», solo bajo el campo. El pie no repite errores de campo en Agendar, alta ni Reprogramar; conserva el resumen del alta y lo que no es de un campo (horario ocupado) | `aDateThatDoesNotExist…`, `theFootOfTheAppointmentForm…` |
+| Agendar sin búsqueda | «Escriba el nombre o el teléfono del paciente.» | `theListOfTheAppointmentForm…` |
+| Elegir otro archivo | Abre en la carpeta de respaldos, OneDrive o la personal, la primera que exista | `BrowseStartTest` (el selector nativo no se prueba) |
+| Código de recuperación | Volver atrás conserva el código mientras dure la configuración; solo otro al reiniciar la app. El código mostrado abre los datos con la contraseña nueva | `theCodeDoesNotChange…` |
+
+**En Windows:**
+
+1. Abra y cierre un diálogo con Esc, Intro y Espacio: debe verse el marco; con clic, no.
+2. 31022027 en el alta, Agendar y Reprogramar: un solo mensaje, bajo el campo.
+3. En el primer arranque, «Elegir otro archivo…» (con y sin la carpeta `Sayab Respaldos`).
+4. En el código, «Atrás» dos veces y continuar: mismo código. Después, entre con él desde «¿Olvidó su contraseña?».
+
+**Sin comprobar en Windows:** todo lo de este apartado.
