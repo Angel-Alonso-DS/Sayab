@@ -558,15 +558,51 @@ final class UiDriver implements AutoCloseable {
         settle();
     }
 
-    /** Picks a time in the first box of times in sight. */
-    @SuppressWarnings("unchecked")
+    /** Writes a time in the time field, as pasted. */
     void time(java.time.LocalTime time) {
+        timeField(field -> {
+            field.selectAll();
+            field.replaceSelection("%02d%02d".formatted(time.getHour(), time.getMinute()));
+        });
+    }
+
+    /** Types into the time field one key at a time, over what it says; focus stays on it. */
+    void typeTime(String keys) {
+        timeField(field -> {
+            field.requestFocus();
+            field.selectAll();
+            for (char key : keys.toCharArray()) {
+                field.replaceSelection(String.valueOf(key));
+            }
+        });
+    }
+
+    /** ↑ or ↓ on the time field. */
+    void pressOnTime(KeyCode key) {
+        timeField(field -> field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false,
+                false, false, false)));
+    }
+
+    String timeShown() {
+        String[] shown = new String[1];
+        timeField(field -> shown[0] = field.getText());
+        return shown[0];
+    }
+
+    void leaveTheTimeField() {
+        timeField(field -> {
+            field.requestFocus();
+            nodes().stream().filter(node -> node instanceof Button && !node.isDisabled())
+                    .findFirst().orElseThrow().requestFocus();
+        });
+    }
+
+    private void timeField(java.util.function.Consumer<TextField> action) {
         fx(() -> {
-            nodes().stream()
-                    .filter(ComboBox.class::isInstance)
-                    .map(node -> (ComboBox<java.time.LocalTime>) node)
-                    .findFirst().orElseThrow()
-                    .setValue(time);
+            action.accept(nodes().stream()
+                    .filter(node -> node.getStyleClass().contains("hora"))
+                    .map(TextField.class::cast)
+                    .findFirst().orElseThrow(() -> new AssertionError("No time field")));
             return null;
         });
         settle();
@@ -705,6 +741,10 @@ final class UiDriver implements AutoCloseable {
         run(() -> shell.controller().tick());
         type(0, password);
         click("Desbloquear");
+    }
+
+    AppContext contextForTests() {
+        return context;
     }
 
     long patientId(String text) {

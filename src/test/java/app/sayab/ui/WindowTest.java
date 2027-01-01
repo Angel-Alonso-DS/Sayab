@@ -20,6 +20,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import javafx.scene.input.KeyCode;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -212,7 +213,7 @@ class WindowTest {
         ui.click("+ Agendar cita");
         ui.choose("Paciente nuevo");
         ui.run(() -> { });
-        ui.type(2, "Nombre A Medias");
+        ui.type(3, "Nombre A Medias");
         ui.escape();
         assertTrue(ui.text().contains("¿Descartar los cambios?"), ui.text());
         ui.escape();
@@ -371,8 +372,8 @@ class WindowTest {
         // Today at 10:00 there is one already.
         ui.run(() -> ui.shell.main().showSchedule(TestData.TODAY.atTime(10, 10)));
         ui.choose("Paciente nuevo");
-        ui.type(2, "Nombre Nuevo");
-        ui.type(3, "555-000-0042");
+        ui.type(3, "Nombre Nuevo");
+        ui.type(4, "555-000-0042");
         ui.click("Agendar");
 
         assertTrue(ui.text().contains("Ese horario se cruza con la cita de Simulada Prueba,"
@@ -384,6 +385,55 @@ class WindowTest {
         for (String secret : new String[] {"Simulada", "Nombre Nuevo", "555-000", "se cruza"}) {
             assertFalse(written.contains(secret), secret);
         }
+    }
+
+    @Test
+    void aTimeIsTypedMovedWithTheArrowsAndNormalisedOnLeaving() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        ui.click("+ Agendar cita");
+
+        ui.typeTime("930");
+        assertEquals("9:30", ui.timeShown());
+        ui.leaveTheTimeField();
+        assertEquals("09:30", ui.timeShown());
+        ui.pressOnTime(KeyCode.UP);
+        assertEquals("09:40", ui.timeShown());
+        ui.pressOnTime(KeyCode.DOWN);
+        ui.pressOnTime(KeyCode.DOWN);
+        assertEquals("09:20", ui.timeShown());
+
+        ui.typeTime("2500");
+        ui.leaveTheTimeField();
+        assertEquals("25:00", ui.timeShown());
+        assertTrue(ui.text().contains("La hora va de 00:00 a 23:59."), ui.text());
+        assertEquals(1, ui.count("hora-mal"));
+        ui.typeTime("9");
+        assertFalse(ui.text().contains("La hora va de"), ui.text());
+        assertEquals(0, ui.count("hora-mal"));
+    }
+
+    // With the focus still on it, as when Enter saves.
+    @Test
+    void theTimeBeingTypedCountsWhenSaving() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        ui.run(() -> ui.shell.main().showSchedule(TestData.TODAY.plusDays(3).atTime(9, 0)));
+        ui.choose("Paciente nuevo");
+        ui.type(3, "Nombre Nuevo");
+        ui.type(4, "555-000-0042");
+
+        ui.typeTime("2460");
+        ui.click("Agendar");
+        assertTrue(ui.text().contains("La hora no es válida."), ui.text());
+        assertFalse(ui.text().contains("Falta"), ui.text());
+
+        ui.typeTime("1815");
+        ui.click("Agendar");
+        assertTrue(ui.onWorker(() -> ui.contextForTests().clinic().appointments()
+                .conflictAt(TestData.TODAY.plusDays(3).atTime(18, 15)).isPresent()));
     }
 
     @Test

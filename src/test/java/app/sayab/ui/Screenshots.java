@@ -95,7 +95,7 @@ public final class Screenshots {
         shot("09c-agenda-busqueda");
         ui.escape();
         ui.click("+ Agendar cita");
-        ui.type(2, "Prueba");
+        ui.type(3, "Prueba");
         shot("11-agendar");
         ui.click("Cancelar");
         ui.click("Inicio");

@@ -6,6 +6,7 @@ import app.sayab.ui.Messages;
 import app.sayab.ui.Unsaved;
 import app.sayab.ui.common.DateInput;
 import app.sayab.ui.common.Labels;
+import app.sayab.ui.common.TimeInput;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -31,7 +32,8 @@ public final class ScheduleModel implements Unsaved {
     public final DateInput day = new DateInput();
     public final ObjectProperty<LocalDate> date = day.value;
     public final ObservableSet<Field> invalid = FXCollections.observableSet();
-    public final ObjectProperty<LocalTime> time = new SimpleObjectProperty<>();
+    public final TimeInput clock = new TimeInput();
+    public final ObjectProperty<LocalTime> time = clock.value;
     public final BooleanProperty newPatient = new SimpleBooleanProperty();
     public final StringProperty query = new SimpleStringProperty("");
     public final ObservableList<Patients.Patient> matches = FXCollections.observableArrayList();
@@ -56,7 +58,7 @@ public final class ScheduleModel implements Unsaved {
         time.set(start.toLocalTime());
         query.addListener((observed, old, text) -> search(text));
         day.text.addListener((observed, old, now) -> invalid.remove(Field.DATE));
-        this.time.addListener((observed, old, now) -> invalid.remove(Field.TIME));
+        clock.text.addListener((observed, old, now) -> invalid.remove(Field.TIME));
         selected.addListener((observed, old, now) -> invalid.remove(Field.PATIENT));
         name.addListener((observed, old, now) -> invalid.remove(Field.NAME));
         phone.addListener((observed, old, now) -> invalid.remove(Field.PHONE));
@@ -123,11 +125,13 @@ public final class ScheduleModel implements Unsaved {
     // Marks and names only what is missing.
     private boolean validate() {
         boolean badDate = !day.commit();
+        // Its own field says what is wrong with it.
+        boolean badTime = !clock.commit();
         Map<Field, String> missing = new LinkedHashMap<>();
         if (date.get() == null && !badDate) {
             missing.put(Field.DATE, "fecha");
         }
-        if (time.get() == null) {
+        if (time.get() == null && !badTime) {
             missing.put(Field.TIME, "hora");
         }
         if (!newPatient.get()) {
@@ -152,10 +156,13 @@ public final class ScheduleModel implements Unsaved {
             invalid.add(Field.DATE);
             message.add("La fecha no es válida. Escríbala como dd/mm/aaaa.");
         }
+        if (badTime) {
+            message.add("La hora no es válida. Va de 00:00 a 23:59.");
+        }
         if (message.length() > 0) {
             error.set(message.toString());
         }
-        return invalid.isEmpty();
+        return invalid.isEmpty() && !badTime;
     }
 
     public void saveDespiteDuplicates() {

@@ -8,6 +8,7 @@ import app.sayab.ui.Messages;
 import app.sayab.ui.common.DateInput;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
+import app.sayab.ui.common.TimeInput;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -27,7 +28,8 @@ public final class DetailModel {
     public final StringProperty phone = new SimpleStringProperty("");
     public final DateInput day = new DateInput();
     public final ObjectProperty<LocalDate> date = day.value;
-    public final ObjectProperty<LocalTime> time = new SimpleObjectProperty<>();
+    public final TimeInput clock = new TimeInput();
+    public final ObjectProperty<LocalTime> time = clock.value;
     public final StringProperty error = new SimpleStringProperty();
 
     private final AppContext context;
@@ -71,7 +73,7 @@ public final class DetailModel {
         }
         LocalDateTime start = appointment.get().start();
         return !day.text.get().equals(Formats.typed(start.toLocalDate()))
-                || !start.toLocalTime().equals(time.get());
+                || !clock.text.get().equals(Formats.time(start.toLocalTime()));
     }
 
     public void reschedule() {
@@ -79,8 +81,13 @@ public final class DetailModel {
             error.set("La fecha no es válida. Escríbala como dd/mm/aaaa.");
             return;
         }
+        if (!clock.commit()) {
+            // Said under the field.
+            error.set(null);
+            return;
+        }
         if (date.get() == null || time.get() == null) {
-            error.set("Elija la fecha y la hora.");
+            error.set("Escriba la fecha y la hora.");
             return;
         }
         LocalDateTime start = LocalDateTime.of(date.get(), time.get());

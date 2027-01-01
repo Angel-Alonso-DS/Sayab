@@ -2,10 +2,8 @@ package app.sayab.ui.common;
 
 import app.sayab.clinic.Appointments;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.StringProperty;
 import javafx.beans.value.ObservableBooleanValue;
@@ -22,6 +20,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -157,12 +158,51 @@ public final class Widgets {
         return box;
     }
 
-    /** Times every 10 minutes. */
-    public static ComboBox<LocalTime> time(ObjectProperty<LocalTime> value) {
-        List<LocalTime> times = IntStream.range(0, 24 * 6)
-                .mapToObj(i -> LocalTime.MIDNIGHT.plusMinutes(10L * i))
-                .toList();
-        return choice(times, value, Formats::time);
+    /** A time typed as 0930; ↑ and ↓ move it by ten minutes. */
+    public static TextField time(TimeInput input) {
+        TextField field = new TextField();
+        field.setPromptText("hh:mm");
+        field.setPrefColumnCount(5);
+        field.getStyleClass().add("hora");
+        // The colon is put in as digits are added; taking away is left as it is.
+        field.setTextFormatter(new TextFormatter<String>(change -> {
+            if (!change.isAdded()) {
+                return change;
+            }
+            String proposed = change.getControlNewText();
+            String shown = TimeText.typed(proposed);
+            if (shown == null) {
+                return null;
+            }
+            if (!shown.equals(proposed)) {
+                change.setText(shown);
+                change.setRange(0, change.getControlText().length());
+                change.selectRange(shown.length(), shown.length());
+            }
+            return change;
+        }));
+        field.textProperty().bindBidirectional(input.text);
+        field.focusedProperty().addListener((observed, old, focused) -> {
+            if (!focused) {
+                input.commit();
+            }
+        });
+        field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN) {
+                input.step(event.getCode() == KeyCode.UP);
+                field.end();
+                event.consume();
+            }
+        });
+        Runnable mark = () -> {
+            field.getStyleClass().remove("hora-mal");
+            if (input.error.get() != null) {
+                field.getStyleClass().add("hora-mal");
+            }
+        };
+        input.error.addListener((observed, old, now) -> mark.run());
+        mark.run();
+        return field;
     }
 
     /** Accepts a date typed as 5/3/1980; the model reads it when the form is validated. */

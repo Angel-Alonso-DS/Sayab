@@ -6,6 +6,7 @@ import app.sayab.ui.agenda.ScheduleModel.Field;
 import app.sayab.ui.common.Formats;
 import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Overlay;
+import app.sayab.ui.common.TimeInput;
 import app.sayab.ui.common.Widgets;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
@@ -71,8 +72,8 @@ public final class AgendaDialogs {
         VBox form = Widgets.column(
                 Widgets.row(Widgets.checked("Fecha", Widgets.date(model.day), invalid,
                         Field.DATE, "Escriba una fecha como dd/mm/aaaa."),
-                        Widgets.checked("Hora", Widgets.time(model.time), invalid, Field.TIME,
-                                "Falta este dato.")),
+                        timeField(Widgets.checked("Hora", Widgets.time(model.clock), invalid,
+                                Field.TIME, "Falta este dato."), model.clock)),
                 Widgets.row(existing, fresh), search, create,
                 Widgets.bound(model.error, "error"),
                 Widgets.row(Widgets.button("Cancelar", close),
@@ -146,9 +147,12 @@ public final class AgendaDialogs {
                     reschedule, cancel, missed, done}) {
                     button.disableProperty().bind(busy);
                 }
+                // By the top, so that a reason under the time moves nothing beside it.
                 HBox when = Widgets.row(Widgets.titled("Nueva fecha", Widgets.date(model.day)),
-                        Widgets.titled("Nueva hora", Widgets.time(model.time)), reschedule);
-                when.setAlignment(Pos.BOTTOM_LEFT);
+                        timeField(Widgets.titled("Nueva hora", Widgets.time(model.clock)),
+                                model.clock),
+                        Widgets.titled(" ", reschedule));
+                when.setAlignment(Pos.TOP_LEFT);
                 body.getChildren().addAll(group(when), group(Widgets.row(done, missed)),
                         group(Widgets.row(cancel)));
             }
@@ -158,6 +162,11 @@ public final class AgendaDialogs {
         };
         model.appointment.addListener((observed, old, now) -> fill.run());
         reopen[0].run();
+    }
+
+    private static VBox timeField(VBox field, TimeInput input) {
+        field.getChildren().add(Widgets.bound(input.error, "error"));
+        return field;
     }
 
     // Apart from what does something else, by a line above.
