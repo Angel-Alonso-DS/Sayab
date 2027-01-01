@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: 0.0.1
+  # Never change it: Windows knows by it that a newer installer replaces the installed one.
+  UPGRADE_UUID: 49a645d1-2220-4c14-878c-84b97146c567
   # A prototype until the real release: its data folder is Sayab-Prototipo and it says so on screen.
   APP_NAME: Sayab (prototipo)
   # Modules of the bundled runtime. jdk.localedata provides the Spanish dates.
@@ -38,7 +39,9 @@ jobs:
       - name: Build app-image
         shell: bash
         run: |
-          ./gradlew jpackageInput -Pprototype=true --no-daemon
+          ./gradlew jpackageInput -Pprototype=true -PbuildNumber="${{ github.run_number }}" --no-daemon
+          APP_VERSION="$(cat build/jpackage/version.txt)"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           jpackage --type app-image --name "$APP_NAME" --app-version "$APP_VERSION" \
             --input build/jpackage/input --main-jar "sayab-$APP_VERSION.jar" \
             --main-class app.sayab.Launcher \
@@ -75,6 +78,7 @@ jobs:
         run: |
           jpackage --type msi --name "$APP_NAME" --app-version "$APP_VERSION" \
             --app-image "build/jpackage/app-image/$APP_NAME" --win-menu \
+            --win-upgrade-uuid "$UPGRADE_UUID" \
             --dest build/jpackage/installer
 
       - name: Report installer size

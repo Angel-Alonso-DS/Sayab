@@ -1,5 +1,6 @@
 package app.sayab.ui.access;
 
+import app.sayab.BuildInfo;
 import app.sayab.backup.Restore;
 import app.sayab.ui.SessionController;
 import app.sayab.ui.common.Formats;
@@ -155,6 +156,10 @@ public final class AccessViews {
             }
             body.getChildren().addAll(Widgets.bound(model.waiting, "error"),
                     Widgets.bound(model.error, "error"));
+            if (!model.recovering.get()) {
+                body.getChildren().add(
+                        Widgets.label("Versión " + BuildInfo.version(), "secundario"));
+            }
         };
         model.recovering.addListener((observed, old, now) -> show.run());
         show.run();

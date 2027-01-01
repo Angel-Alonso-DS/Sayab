@@ -2,7 +2,13 @@ plugins {
     id 'java'
 }
 
-version = '0.0.1'
+// The only source of the version: the jar, the app-image and the MSI take it from here. CI passes
+// its run number; an MSI only replaces a lower version, and its third field ends at 65535.
+def buildNumber = providers.gradleProperty('buildNumber').getOrElse('0') as int
+if (buildNumber < 0 || buildNumber > 65535) {
+    throw new GradleException('buildNumber must be between 0 and 65535')
+}
+version = "0.6.${buildNumber}"
 
 def javafxVersion = '27.0.1.1'
 // JavaFX publishes one artifact per platform; only Linux and Windows x64 are targeted.
@@ -80,6 +86,14 @@ tasks.register('jpackageInput', Sync) {
     from tasks.named('jar')
     from configurations.runtimeClasspath
     into layout.buildDirectory.dir('jpackage/input')
+    // Beside the input, not in it: the workflow reads it for jpackage.
+    def versionFile = layout.buildDirectory.file('jpackage/version.txt')
+    def appVersion = project.version.toString()
+    inputs.property 'version', appVersion
+    outputs.file versionFile
+    doLast {
+        versionFile.get().asFile.text = appVersion
+    }
 }
 
 tasks.named('test', Test) {

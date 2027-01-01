@@ -155,6 +155,27 @@ class WindowTest {
     }
 
     @Test
+    void theLoginCardSaysWhichVersionIsInstalled() {
+        install();
+        String before = System.getProperty("jpackage.app-version");
+        try {
+            System.clearProperty("jpackage.app-version");
+            ui.click("Cerrar sesión");
+            assertTrue(ui.text().contains("Versión desarrollo"), ui.text());
+            System.setProperty("jpackage.app-version", "0.6.41");
+            ui.click("¿Olvidó su contraseña?");
+            ui.click("Atrás");
+            assertTrue(ui.text().contains("Versión 0.6.41"), ui.text());
+        } finally {
+            if (before == null) {
+                System.clearProperty("jpackage.app-version");
+            } else {
+                System.setProperty("jpackage.app-version", before);
+            }
+        }
+    }
+
+    @Test
     void p6b07EscAndAClickOutsideCloseNoticesButNotConfirmations() {
         install();
         ui.fillWithMadeUpData();
