@@ -46,14 +46,40 @@ public final class AgendaLayout {
             return firstDay.plusDays(day).atStartOfDay().plusMinutes(minute);
         }
 
-        /** Where to scroll on opening: now if it is shown, else the first appointment. */
+        /**
+         * The minute to open at: the first appointment shown, or now if it is earlier and in
+         * sight.
+         */
         public int openingMinute(LocalDateTime now) {
+            int first = blocks.stream().mapToInt(Block::startMinute).min().orElse(endMinute);
             long day = ChronoUnit.DAYS.between(firstDay, now.toLocalDate());
             if (day >= 0 && day < days) {
-                int minute = minuteOf(now.toLocalTime());
-                return Math.max(startMinute, Math.min(minute, endMinute));
+                first = Math.min(first, Math.max(startMinute, minuteOf(now.toLocalTime())));
             }
-            return blocks.stream().mapToInt(Block::startMinute).min().orElse(startMinute);
+            return first == endMinute ? startMinute : first;
+        }
+
+        /**
+         * The pixel to put at the top so that {@code minute} is {@code margin} below it. It moves
+         * up as far as needed for no block to be cut by that edge, also when the end of the grid
+         * does not let it go down that far.
+         */
+        public double openingTop(int minute, double margin, double viewport,
+                double pixelsPerMinute) {
+            double last = Math.max(0, y(endMinute, pixelsPerMinute) - viewport);
+            double top = Math.clamp(y(minute, pixelsPerMinute) - margin, 0, last);
+            boolean moved = true;
+            while (moved) {
+                moved = false;
+                for (Block block : blocks) {
+                    double from = y(block.startMinute(), pixelsPerMinute);
+                    if (from < top && top < from + height(block, pixelsPerMinute)) {
+                        top = Math.max(0, from - margin);
+                        moved = true;
+                    }
+                }
+            }
+            return top;
         }
     }
 

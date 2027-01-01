@@ -28,6 +28,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
@@ -318,6 +319,40 @@ final class UiDriver implements AutoCloseable {
                 .filter(node -> node instanceof TableRow<?>)
                 .map(node -> ((TableRow<?>) node).getHeight())
                 .collect(Collectors.toSet()));
+    }
+
+    /** How far below the top of the agenda each appointment starts, and how tall it is. */
+    List<double[]> blocksBelowTheTop() {
+        settle();
+        return fx(() -> {
+            ScrollPane scroll = (ScrollPane) nodes().stream()
+                    .filter(node -> node.getStyleClass().contains("desplazable"))
+                    .findFirst().orElseThrow();
+            double top = scroll.getVvalue() * (scroll.getContent().getLayoutBounds().getHeight()
+                    - scroll.getViewportBounds().getHeight());
+            return nodes().stream()
+                    .filter(node -> node.getStyleClass().contains("cita"))
+                    .map(node -> new double[] {node.getLayoutY() - top,
+                        ((Region) node).getHeight()})
+                    .toList();
+        });
+    }
+
+    /** The labels and buttons in sight that had to cut what they say, outside the agenda. */
+    List<String> cut() {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof Labeled
+                        && !node.getStyleClass().contains("texto-cita"))
+                .map(Labeled.class::cast)
+                .filter(labeled -> labeled.getText() != null && !labeled.getText().isEmpty())
+                .filter(labeled -> labeled.getChildrenUnmodifiable().stream()
+                        .anyMatch(child -> child instanceof Text shown
+                                && !shown.getText().replace("\n", "")
+                                        .equals(labeled.getText().replace("\n", ""))
+                                && shown.getText().contains("…")))
+                .map(Labeled::getText)
+                .toList());
     }
 
     long count(String styleClass) {

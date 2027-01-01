@@ -38,6 +38,7 @@ public final class AgendaView {
     static final double PIXELS_PER_MINUTE = 1.2;
     private static final double HOURS_WIDTH = 56;
     private static final double NARROW = 48;
+    private static final double OPENING_MARGIN = 20;
     // The side panel, by the width of the page: window widths of 1280 and 1200 (design §4.3).
     private static final double WIDE_PAGE = 920;
     private static final double SMALL_PAGE = 840;
@@ -67,6 +68,7 @@ public final class AgendaView {
         }
         model.query.set("");
         placeScroll = true;
+        draw();
         return node;
     }
 
@@ -243,11 +245,13 @@ public final class AgendaView {
                             + date.getDayOfMonth()));
         }
         Node marked = null;
+        int markedMinute = 0;
         for (AgendaLayout.Block block : layout.blocks()) {
             Node drawnBlock = block(shown, block, column);
             if (block.appointment().id() == model.highlighted.get()) {
                 drawnBlock.getStyleClass().add("cita-resaltada");
                 marked = drawnBlock;
+                markedMinute = block.startMinute();
             }
             grid.getChildren().add(drawnBlock);
         }
@@ -264,12 +268,10 @@ public final class AgendaView {
         if (placeScroll && scroll.getViewportBounds().getHeight() > 0) {
             placeScroll = false;
             double viewport = scroll.getViewportBounds().getHeight();
-            // Half an hour above, so that what matters is not stuck to the edge.
-            double y = (marked != null ? marked.getLayoutY()
-                    : layout.y(layout.openingMinute(now), PIXELS_PER_MINUTE))
-                    - 30 * PIXELS_PER_MINUTE;
+            int minute = marked != null ? markedMinute : layout.openingMinute(now);
+            double top = layout.openingTop(minute, OPENING_MARGIN, viewport, PIXELS_PER_MINUTE);
             Platform.runLater(() -> scroll.setVvalue(
-                    height <= viewport ? 0 : Math.clamp(y / (height - viewport), 0, 1)));
+                    height <= viewport ? 0 : top / (height - viewport)));
         }
     }
 
@@ -298,18 +300,15 @@ public final class AgendaView {
         String patient = shown.names().get(appointment.id());
         box.setAccessibleText(Formats.time(appointment.start()) + " " + patient + ", "
                 + Labels.status(appointment.status()));
-        Tooltip.install(box, new Tooltip(patient));
-        // In a strip there is no room for the name: the state is written along it.
-        if (width < NARROW) {
+        // A cancelled one beside another is a strip: a dashed edge, and who it was on hovering.
+        if (appointment.status() == Appointments.Status.CANCELLED
+                && (block.width() <= AgendaLayout.STRIP || width < NARROW)) {
             box.getStyleClass().add("cita-estrecha");
-            // Short, so that it fits along the block at the smallest size of letter.
-            Text state = new Text(appointment.status() == Appointments.Status.CANCELLED
-                    ? "Canc." : Labels.status(appointment.status()));
-            state.getStyleClass().add("texto-franja");
-            state.setRotate(-90);
-            box.getChildren().add(new javafx.scene.Group(state));
+            Tooltip.install(box, new Tooltip("Cancelada: "
+                    + Formats.time(appointment.start()) + ", " + patient));
             return box;
         }
+        Tooltip.install(box, new Tooltip(patient));
         String time = Formats.time(appointment.start());
         // In a week the columns are narrow: the time on one line and the name on the next.
         Label first = line(model.weekly.get() ? time : time + " " + patient, width);

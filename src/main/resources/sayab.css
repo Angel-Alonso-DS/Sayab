@@ -50,7 +50,7 @@
 .titulo { -fx-font-family: "Nunito"; -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; }
 .titulo-dialogo { -fx-font-family: "Nunito"; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -sayab-primario; }
 .subtitulo { -fx-font-family: "Baloo 2 Medium"; -fx-font-size: 16px; -fx-text-fill: -sayab-primario; }
-.secundario { -fx-text-fill: -sayab-texto-secundario; -fx-font-size: 13px; }
+.secundario { -fx-text-fill: -sayab-texto-secundario; }
 .error { -fx-text-fill: -sayab-error; }
 .codigo { -fx-font-family: "monospace"; -fx-font-size: 22px; -fx-font-weight: bold; }
 
@@ -58,6 +58,11 @@
  * The line of Baloo 2 is 1.6 em, most of the extra below the baseline: in controls the text sits
  * high, so the top padding is 2 px more than the bottom one.
  */
+
+/* What is read and typed is larger than what names it. */
+.table-view, .list-view, .text-field, .password-field, .combo-box-base, .renglon, .lista,
+.dato { -fx-font-size: 15px; }
+.secundario, .error { -fx-font-size: 13px; }
 
 /* Buttons: pills; the only shadow of the design is in the main one. */
 .button, .toggle-button {
@@ -106,6 +111,11 @@
     -fx-text-alignment: center;
     -fx-padding: 13px 10px 11px 10px;
 }
+.button.peligro { -fx-border-color: -sayab-error; -fx-text-fill: -sayab-error; }
+.button.terciario { -fx-background-color: transparent; -fx-border-color: transparent; }
+.button.terciario:hover { -fx-background-color: -sayab-fila-hover; }
+.button.terciario:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo; }
+.grupo { -fx-padding: 12px 0 0 0; -fx-border-color: -sayab-borde transparent transparent transparent; -fx-border-width: 2px 0 0 0; }
 .button.pagina { -fx-padding: 6px 12px 4px 12px; }
 
 /* Fields */
@@ -271,13 +281,10 @@
 .cita-cancelada { -fx-background-color: -sayab-cita-cancelada-fondo; -fx-border-color: -sayab-borde; -fx-border-width: 2px; -fx-border-style: segments(6, 4); }
 .cita-cancelada .texto-cita { -fx-text-fill: -sayab-cita-cancelada-texto; }
 .cita-cancelada .texto-cita .text { -fx-strikethrough: true; }
-.cita-cancelada .texto-franja { -fx-fill: -sayab-cita-cancelada-texto; -fx-strikethrough: true; }
-.cita-estrecha { -fx-padding: 0; -fx-alignment: center; }
+.cita-estrecha { -fx-padding: 0; }
 .cita .texto-cita { -fx-font-size: 13px; }
-.cita-estrecha .texto-franja { -fx-font-size: 13px; }
 .cita-ausente { -fx-background-color: -sayab-cita-ausente-fondo; }
 .cita-ausente .texto-cita { -fx-text-fill: -sayab-cita-ausente-texto; }
-.cita-ausente .texto-franja { -fx-fill: -sayab-cita-ausente-texto; }
 .columna-hoy { -fx-fill: -sayab-columna-hoy; }
 .linea-ahora { -fx-stroke: -sayab-acento; -fx-stroke-width: 2px; }
 .icono-ausente { -fx-background-color: -sayab-cita-ausente-texto; }

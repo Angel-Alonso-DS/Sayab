@@ -124,6 +124,13 @@ public final class Screenshots {
         ui.clock.advance(Duration.ofMinutes(11));
         ui.run(() -> ui.shell.controller().tick());
         shot("12-bloqueo");
+        for (int i = 0; i < 10 && !ui.text().contains("Demasiados intentos"); i++) {
+            ui.type(0, "otra frase");
+            ui.click("Desbloquear");
+        }
+        shot("12c-bloqueo-con-espera");
+        ui.clock.advance(Duration.ofHours(1));
+        ui.run(() -> ui.shell.controller().tick());
         ui.type(0, "frase de prueba uno");
         ui.click("Desbloquear");
         // A backup folder that stopped being one, to show the warning on closing.

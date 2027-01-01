@@ -9,11 +9,13 @@ import app.sayab.ui.common.Overlay;
 import app.sayab.ui.common.Widgets;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 /** Scheduling (P-17) and the appointment (P-18), as dialogs inside the window. */
@@ -132,7 +134,8 @@ public final class AgendaDialogs {
             if (model.pending()) {
                 var reschedule = Widgets.button("Reprogramar", model::reschedule);
                 var cancel = Widgets.button("Cancelar cita", () -> confirm(overlay, reopen[0],
-                        "Cancelar la cita", "El horario queda libre.", model::cancel));
+                        "Cancelar la cita", "El horario queda libre.", model::cancel),
+                        "peligro");
                 var missed = Widgets.button("No se presentó", () -> confirm(overlay, reopen[0],
                         "No se presentó", "Después no se puede cambiar.", model::markMissed));
                 var done = Widgets.button("Realizada", () -> confirm(overlay, reopen[0],
@@ -142,17 +145,24 @@ public final class AgendaDialogs {
                     reschedule, cancel, missed, done}) {
                     button.disableProperty().bind(busy);
                 }
-                body.getChildren().addAll(
-                        Widgets.row(Widgets.titled("Nueva fecha", Widgets.date(model.day)),
-                                Widgets.titled("Nueva hora", Widgets.time(model.time)),
-                                reschedule),
-                        Widgets.row(done, missed, cancel));
+                HBox when = Widgets.row(Widgets.titled("Nueva fecha", Widgets.date(model.day)),
+                        Widgets.titled("Nueva hora", Widgets.time(model.time)), reschedule);
+                when.setAlignment(Pos.BOTTOM_LEFT);
+                body.getChildren().addAll(group(when), group(Widgets.row(done, missed)),
+                        group(Widgets.row(cancel)));
             }
-            body.getChildren().addAll(Widgets.bound(model.error, "error"),
-                    Widgets.button("Cerrar", close));
+            HBox end = Widgets.row(Widgets.button("Cerrar", close, "terciario"));
+            end.setAlignment(Pos.CENTER_RIGHT);
+            body.getChildren().addAll(Widgets.bound(model.error, "error"), end);
         };
         model.appointment.addListener((observed, old, now) -> fill.run());
         reopen[0].run();
+    }
+
+    // Apart from what does something else, by a line above.
+    private static HBox group(HBox row) {
+        row.getStyleClass().add("grupo");
+        return row;
     }
 
     private static void confirm(Overlay overlay, Runnable reopen, String title, String text,

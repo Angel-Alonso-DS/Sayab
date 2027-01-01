@@ -1,6 +1,8 @@
 package app.sayab.ui.agenda;
 
+import static app.sayab.ui.agenda.AgendaLayout.DAY_START;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.sayab.clinic.Appointments;
 import app.sayab.clinic.Appointments.Status;
@@ -97,7 +99,29 @@ class AgendaLayoutTest {
                 List.of(at(3, 11, 0, Status.PENDING), at(1, 16, 0, Status.PENDING)),
                 MONDAY, 7);
 
-        assertEquals(13 * 60, grid.openingMinute(MONDAY.plusDays(2).atTime(13, 0)));
-        assertEquals(11 * 60, grid.openingMinute(MONDAY.plusWeeks(3).atTime(13, 0)));
+        // The first appointment is Tuesday at 16:00 or Thursday at 11:00: 11:00 is earlier.
+        assertEquals(11 * 60, grid.openingMinute(MONDAY.plusDays(2).atTime(13, 0)));
+        assertEquals(9 * 60, grid.openingMinute(MONDAY.plusDays(2).atTime(9, 0)));
+        assertEquals(11 * 60, grid.openingMinute(MONDAY.plusWeeks(3).atTime(9, 0)));
+        assertEquals(DAY_START, AgendaLayout.layout(List.of(), MONDAY, 7)
+                .openingMinute(MONDAY.plusWeeks(3).atTime(9, 0)));
+    }
+
+    @Test
+    void itLeavesAMarginAndNeverCutsABlockAtTheTop() {
+        AgendaLayout.Grid grid = AgendaLayout.layout(
+                List.of(at(1, 11, 0, Status.PENDING), at(2, 16, 0, Status.PENDING),
+                        at(3, 16, 30, Status.PENDING)),
+                MONDAY, 7);
+
+        // 11:00 is 288 px down; 20 px of margin above it.
+        assertEquals(268, grid.openingTop(11 * 60, 20, 400, 1.2));
+        // The end of the grid stops the scroll at 936 - 200, inside the blocks of 16:00 and
+        // 16:30 (648 to 744 px): it goes up until neither is cut.
+        double top = grid.openingTop(20 * 60, 20, 200, 1.2);
+        assertTrue(grid.blocks().stream().allMatch(block -> {
+            double from = grid.y(block.startMinute(), 1.2);
+            return top <= from || top >= from + grid.height(block, 1.2);
+        }), Double.toString(top));
     }
 }

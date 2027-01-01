@@ -2,6 +2,7 @@ package app.sayab.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -244,6 +245,86 @@ class WindowTest {
         }
         ui.click("+ Agendar cita");
         assertEquals(List.of(), ui.unbalanced(), "Agendar cita");
+    }
+
+    @Test
+    void p6bTheAgendaOpensWithAMarginOverItsFirstAppointmentAndCutsNone() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+        for (String view : new String[] {"Semana", "Día"}) {
+            ui.click(view);
+            List<double[]> blocks = ui.blocksBelowTheTop();
+            // The first of the week, and of Wednesday, is at 8:00; now is 9:00.
+            assertEquals(20, blocks.stream().mapToDouble(b -> b[0]).filter(y -> y >= 0).min()
+                    .orElseThrow(), 1, view);
+            assertTrue(blocks.stream().noneMatch(b -> b[0] < -0.5 && b[0] + b[1] > 0.5), view);
+        }
+    }
+
+    @Test
+    void p6bACancelledStripSaysNothingUntilHovered() {
+        install();
+        ui.fillWithMadeUpData();
+        ui.click("Agenda");
+
+        List<String> strip = List.of("Cancelada: 10:00, Demostración Prueba, Paciente");
+        assertTrue(ui.blocks().contains(strip), ui.blocks().toString());
+        ui.click("Día");
+        assertTrue(ui.blocks().contains(strip), ui.blocks().toString());
+    }
+
+    @Test
+    void p6bTheLockScreenCountsTheWaitDownWithItsButtonOff() {
+        install();
+        ui.clock.advance(Duration.ofMinutes(11));
+        ui.run(() -> ui.shell.controller().tick());
+        for (int i = 0; i < 10 && !ui.text().contains("Demasiados intentos"); i++) {
+            ui.type(0, "contraseña equivocada");
+            ui.click("Desbloquear");
+        }
+        assertTrue(ui.disabled("Desbloquear"));
+        String first = ui.text();
+
+        ui.clock.advance(Duration.ofSeconds(1));
+        ui.run(() -> ui.shell.controller().tick());
+        assertNotEquals(first, ui.text());
+        ui.clock.advance(Duration.ofHours(1));
+        ui.run(() -> ui.shell.controller().tick());
+        assertFalse(ui.text().contains("Demasiados intentos"), ui.text());
+        assertFalse(ui.disabled("Desbloquear"));
+        ui.type(0, PASSWORD);
+        ui.click("Desbloquear");
+        assertEquals(State.OPEN, ui.state());
+    }
+
+    @Test
+    void p6bNothingIsCutInTheSmallWindows() throws IOException {
+        int run = 0;
+        for (int[] size : new int[][] {{1280, 672}, {1200, 640}}) {
+            ui.close();
+            ui = new UiDriver(temporary.resolve("window" + run++), size[0], size[1]);
+            install();
+            ui.fillWithMadeUpData();
+            String at = size[0] + " ";
+            for (String page : new String[] {"Inicio", "Pacientes", "Agenda"}) {
+                ui.click(page);
+                assertEquals(List.of(), ui.cut(), at + page);
+            }
+            ui.clickOn("cita", 0, 5, 5);
+            assertEquals(List.of(), ui.cut(), at + "detalle");
+            ui.escape();
+            ui.click("+ Agendar cita");
+            assertEquals(List.of(), ui.cut(), at + "agendar");
+            ui.escape();
+            ui.click("Pacientes");
+            ui.click("+ Nuevo paciente");
+            ui.click("Guardar paciente");
+            assertEquals(List.of(), ui.cut(), at + "alta");
+            long patient = ui.patientId("Ejemplo");
+            ui.run(() -> ui.shell.main().showRecord(patient));
+            assertEquals(List.of(), ui.cut(), at + "ficha");
+        }
     }
 
     @Test

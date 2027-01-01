@@ -16,6 +16,7 @@ import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
@@ -115,9 +116,9 @@ public final class PatientViews {
 
         GridPane grid = new GridPane(16, 12);
         var invalid = model.invalid;
-        add(grid, 0, Widgets.checked("Nombre(s) (obligatorio)",
+        add(grid, 0, Widgets.checked("Nombre(s)",
                 Widgets.field(model.givenNames), invalid, Field.GIVEN_NAMES, "Falta este dato."));
-        add(grid, 1, Widgets.checked("Teléfono (obligatorio)", Widgets.field(model.phone),
+        add(grid, 1, Widgets.checked("Teléfono", Widgets.field(model.phone),
                 invalid, Field.PHONE, "Falta este dato."));
         VBox[] optional = {
             Widgets.checked("Apellido paterno (al menos uno)",
@@ -126,12 +127,12 @@ public final class PatientViews {
             Widgets.checked("Apellido materno (al menos uno)",
                     Widgets.field(model.maternalSurname), invalid, Field.SURNAME,
                     "Escriba al menos un apellido."),
-            Widgets.checked("Sexo (obligatorio)", Widgets.choice(
+            Widgets.checked("Sexo", Widgets.choice(
                     List.of(Patients.Sex.values()), model.sex, Labels::sex),
                     invalid, Field.SEX, "Falta este dato."),
-            Widgets.checked("Fecha de nacimiento (obligatorio)", Widgets.date(model.birth),
+            Widgets.checked("Fecha de nacimiento", Widgets.date(model.birth),
                     invalid, Field.BIRTH_DATE, "Escriba una fecha como dd/mm/aaaa."),
-            Widgets.checked("Tipo de sangre (obligatorio)", Widgets.choice(
+            Widgets.checked("Tipo de sangre", Widgets.choice(
                     List.of(Patients.BloodGroup.values()), model.bloodGroup,
                     Labels::bloodGroup), invalid, Field.BLOOD_GROUP, "Falta este dato."),
             Widgets.titled("CURP (opcional)", Widgets.field(model.curp)),
@@ -156,10 +157,20 @@ public final class PatientViews {
         HBox kind = Widgets.row(all, minimum);
         kind.setVisible(!model.completing());
         kind.setManaged(!model.completing());
-        return Widgets.page(Widgets.column(kind, grid,
-                Widgets.bound(model.error, "error"),
+        // What is wrong is said at the top, and brought into sight: the button is at the bottom.
+        ScrollPane page = Widgets.page(Widgets.column(
+                Widgets.bound(model.error, "error"), kind,
+                Widgets.label("Todos los campos son obligatorios salvo los marcados.",
+                        "secundario"),
+                grid,
                 Widgets.row(Widgets.button("Cancelar", cancel),
                         Widgets.primary("Guardar paciente", model::save, busy))));
+        model.error.addListener((observed, old, now) -> {
+            if (now != null) {
+                page.setVvalue(0);
+            }
+        });
+        return page;
     }
 
     private static void add(GridPane grid, int column, VBox box) {
@@ -189,7 +200,7 @@ public final class PatientViews {
             for (int i = 0; i < values.length; i++) {
                 grid.add(Widgets.label(values[i][0], "secundario"), 0, i);
                 grid.add(Widgets.label(values[i][1] == null ? "—" : values[i][1].isEmpty()
-                        ? "—" : values[i][1]), 1, i);
+                        ? "—" : values[i][1], "dato"), 1, i);
             }
             boolean archived = patient.state() == Patients.State.ARCHIVED;
             var archive = archived
@@ -237,7 +248,7 @@ public final class PatientViews {
 
     private static Node lines(List<String> values, String none) {
         VBox box = new VBox(4);
-        values.forEach(value -> box.getChildren().add(Widgets.label(value)));
+        values.forEach(value -> box.getChildren().add(Widgets.label(value, "lista")));
         if (values.isEmpty()) {
             box.getChildren().add(Widgets.label(none, "secundario"));
         }
