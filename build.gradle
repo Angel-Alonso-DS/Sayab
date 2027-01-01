@@ -102,7 +102,8 @@ tasks.named('test', Test) {
         events 'passed', 'skipped', 'failed'
     }
     jvmArgs nativeCacheArgs + headlessArgs
-    // The window tests keep every window they open: the default 512 MB are not enough.
+    // The one-second timer of each Shell keeps every window of the window tests alive; with
+    // the default 512 MB the suite runs at the limit (docs/hitos/P6B-INFORME.md §8).
     maxHeapSize = '1g'
     doFirst {
         sqliteTmp.get().asFile.mkdirs()
