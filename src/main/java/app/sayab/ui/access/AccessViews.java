@@ -75,6 +75,7 @@ public final class AccessViews {
             Window window) {
         ComboBox<Restore.Available> found = new ComboBox<>(model.backups);
         found.setMaxWidth(Double.MAX_VALUE);
+        Widgets.dropdown(found);
         found.setPromptText("Respaldos encontrados en OneDrive");
         found.setConverter(new StringConverter<Restore.Available>() {
             @Override

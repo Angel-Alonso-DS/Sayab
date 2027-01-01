@@ -71,7 +71,7 @@ public final class AgendaDialogs {
         create.managedProperty().bind(model.newPatient);
         VBox form = Widgets.column(
                 Widgets.row(Widgets.checked("Fecha", Widgets.date(model.day), invalid,
-                        Field.DATE, "Escriba una fecha como dd/mm/aaaa."),
+                        Field.DATE, Widgets.dateReason(model.day)),
                         timeField(Widgets.checked("Hora", Widgets.time(model.clock), invalid,
                                 Field.TIME, "Falta este dato."), model.clock)),
                 Widgets.row(existing, fresh), search, create,
@@ -148,7 +148,9 @@ public final class AgendaDialogs {
                     button.disableProperty().bind(busy);
                 }
                 // By the top, so that a reason under the time moves nothing beside it.
-                HBox when = Widgets.row(Widgets.titled("Nueva fecha", Widgets.date(model.day)),
+                VBox day = Widgets.titled("Nueva fecha", Widgets.date(model.day));
+                day.getChildren().add(Widgets.bound(model.day.error, "error"));
+                HBox when = Widgets.row(day,
                         timeField(Widgets.titled("Nueva hora", Widgets.time(model.clock)),
                                 model.clock),
                         Widgets.titled(" ", reschedule));

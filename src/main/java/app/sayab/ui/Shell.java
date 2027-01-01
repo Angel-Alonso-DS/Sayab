@@ -154,7 +154,8 @@ public final class Shell {
         }
     }
 
-    // Esc closes the dialog in sight, whatever has the focus.
+    // Esc closes the dialog in sight, whatever has the focus. An open list or calendar is a
+    // window of its own that gets the key first, and closes alone.
     private void escape(KeyEvent event) {
         if (event.getCode() != KeyCode.ESCAPE) {
             return;

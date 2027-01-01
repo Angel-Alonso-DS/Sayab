@@ -29,7 +29,7 @@ public final class ScheduleModel implements Unsaved {
     /** What may be missing or wrong. */
     public enum Field { DATE, TIME, PATIENT, NAME, PHONE }
 
-    public final DateInput day = new DateInput();
+    public final DateInput day = DateInput.ahead();
     public final ObjectProperty<LocalDate> date = day.value;
     public final ObservableSet<Field> invalid = FXCollections.observableSet();
     public final TimeInput clock = new TimeInput();

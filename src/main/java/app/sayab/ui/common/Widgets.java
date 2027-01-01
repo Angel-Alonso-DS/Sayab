@@ -4,7 +4,9 @@ import app.sayab.clinic.Appointments;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
@@ -18,9 +20,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -155,7 +159,42 @@ public final class Widgets {
             }
         });
         box.valueProperty().bindBidirectional(value);
+        dropdown(box);
         return box;
+    }
+
+    /**
+     * The one setting of every list that drops down: ↓ and Space open it, where JavaFX would
+     * change the value with ↓ unseen. Alt+↓, F4 and Enter on the open list are already so.
+     */
+    public static void dropdown(ComboBox<?> box) {
+        box.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            boolean opens = event.getCode() == KeyCode.DOWN || event.getCode() == KeyCode.SPACE;
+            if (opens && !box.isShowing() && !event.isAltDown()) {
+                box.show();
+                event.consume();
+            }
+        });
+    }
+
+    /** One button for each value, of which one is chosen; none while the value is null. */
+    public static <T> HBox options(List<T> values, ObjectProperty<T> value,
+            Function<T, String> text) {
+        ToggleGroup group = new ToggleGroup();
+        HBox row = row();
+        row.getStyleClass().add("opciones");
+        for (T one : values) {
+            RadioButton button = new RadioButton(text.apply(one));
+            button.setToggleGroup(group);
+            button.setUserData(one);
+            button.setOnAction(event -> value.set(one));
+            row.getChildren().add(button);
+        }
+        Runnable mark = () -> group.getToggles().forEach(
+                toggle -> toggle.setSelected(toggle.getUserData().equals(value.get())));
+        value.addListener((observed, old, now) -> mark.run());
+        mark.run();
+        return row;
     }
 
     /** A time typed as 0930; ↑ and ↓ move it by ten minutes. */
@@ -164,23 +203,7 @@ public final class Widgets {
         field.setPromptText("hh:mm");
         field.setPrefColumnCount(5);
         field.getStyleClass().add("hora");
-        // The colon is put in as digits are added; taking away is left as it is.
-        field.setTextFormatter(new TextFormatter<String>(change -> {
-            if (!change.isAdded()) {
-                return change;
-            }
-            String proposed = change.getControlNewText();
-            String shown = TimeText.typed(proposed);
-            if (shown == null) {
-                return null;
-            }
-            if (!shown.equals(proposed)) {
-                change.setText(shown);
-                change.setRange(0, change.getControlText().length());
-                change.selectRange(shown.length(), shown.length());
-            }
-            return change;
-        }));
+        masked(field, TimeText::typed);
         field.textProperty().bindBidirectional(input.text);
         field.focusedProperty().addListener((observed, old, focused) -> {
             if (!focused) {
@@ -205,30 +228,74 @@ public final class Widgets {
         return field;
     }
 
-    /** Accepts a date typed as 5/3/1980; the model reads it when the form is validated. */
+    // What goes between the figures is put in as they are added; taking away is left as it is.
+    // The mask gives the text to show for the one proposed, or null to refuse what was added.
+    private static void masked(TextField field, UnaryOperator<String> mask) {
+        field.setTextFormatter(new TextFormatter<String>(change -> {
+            if (!change.isAdded()) {
+                return change;
+            }
+            String proposed = change.getControlNewText();
+            String shown = mask.apply(proposed);
+            if (shown == null) {
+                return null;
+            }
+            if (!shown.equals(proposed)) {
+                boolean atEnd = change.getCaretPosition() == proposed.length();
+                int caret = atEnd ? shown.length()
+                        : Math.min(change.getCaretPosition(), shown.length());
+                change.setText(shown);
+                change.setRange(0, change.getControlText().length());
+                change.selectRange(caret, caret);
+            }
+            return change;
+        }));
+    }
+
+    /** Why a date field that is marked is wanting: nothing in it, or not a date. */
+    public static ObservableValue<String> dateReason(DateInput input) {
+        return input.text.map(text -> text.isBlank()
+                ? "Falta este dato." : "Escriba una fecha como dd/mm/aaaa.");
+    }
+
+    /** Accepts a date typed as 05031980 or 5/3/80; the bars are put in as it is typed. */
     public static DatePicker date(DateInput input) {
         DatePicker picker = new DatePicker();
         picker.setConverter(new StringConverter<LocalDate>() {
             @Override
             public String toString(LocalDate date) {
-                return Formats.typed(date);
+                // With no date, what is typed stays to be set right: the picker would empty it.
+                return date == null ? input.text.get() : Formats.typed(date);
             }
 
             @Override
             public LocalDate fromString(String text) {
-                return Formats.parseDate(text);
+                return input.parse(text);
             }
         });
         picker.setPromptText("dd/mm/aaaa");
         picker.valueProperty().bindBidirectional(input.value);
+        masked(picker.getEditor(), DateText::typed);
         picker.getEditor().textProperty().bindBidirectional(input.text);
+        picker.getEditor().focusedProperty().addListener((observed, old, focused) -> {
+            if (!focused) {
+                input.commit();
+            }
+        });
         return picker;
     }
 
     /** A field of a form that may be found wanting: red border and the reason under it. */
     public static <E> VBox checked(String title, Node control, ObservableSet<E> invalid, E field,
             String message) {
-        Label reason = label(message, "error");
+        return checked(title, control, invalid, field, new SimpleStringProperty(message));
+    }
+
+    /** With a reason that depends on what is wrong. */
+    public static <E> VBox checked(String title, Node control, ObservableSet<E> invalid, E field,
+            ObservableValue<String> message) {
+        Label reason = label("", "error");
+        reason.textProperty().bind(message);
         VBox box = titled(title, control);
         box.getChildren().add(reason);
         Runnable mark = () -> {

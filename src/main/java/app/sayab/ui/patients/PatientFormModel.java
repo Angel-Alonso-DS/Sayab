@@ -39,8 +39,8 @@ public final class PatientFormModel implements Unsaved {
     public final StringProperty paternalSurname = new SimpleStringProperty("");
     public final StringProperty maternalSurname = new SimpleStringProperty("");
     public final ObjectProperty<Patients.Sex> sex = new SimpleObjectProperty<>();
-    public final DateInput birth = new DateInput();
-    public final ObjectProperty<LocalDate> birthDate = birth.value;
+    public final DateInput birth;
+    public final ObjectProperty<LocalDate> birthDate;
     public final ObjectProperty<Patients.BloodGroup> bloodGroup = new SimpleObjectProperty<>();
     public final StringProperty phone = new SimpleStringProperty("");
     public final StringProperty curp = new SimpleStringProperty("");
@@ -65,6 +65,8 @@ public final class PatientFormModel implements Unsaved {
     /** With an incomplete patient, the form starts with what is already stored. */
     public PatientFormModel(AppContext context, Patients.Patient incomplete, LongConsumer saved) {
         this.context = context;
+        this.birth = DateInput.past(context.clock());
+        this.birthDate = birth.value;
         this.incomplete = incomplete;
         this.saved = saved;
         if (incomplete != null) {

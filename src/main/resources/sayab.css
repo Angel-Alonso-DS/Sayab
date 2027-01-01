@@ -134,6 +134,8 @@
 .text-field:focused, .password-field:focused, .combo-box-base:focused, .combo-box-base:contains-focus {
     -fx-border-color: -sayab-primario;
 }
+/* Buttons of which one is chosen: framed only when wanting. */
+.opciones { -fx-border-color: transparent; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 8px 10px; }
 .con-error, .con-error:focused, .con-error:contains-focus,
 .hora-mal, .hora-mal:focused { -fx-border-color: -sayab-error; }
 .date-picker > .text-field, .date-picker > .text-field:focused {

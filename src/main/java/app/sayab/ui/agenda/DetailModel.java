@@ -26,7 +26,7 @@ public final class DetailModel {
             new SimpleObjectProperty<>();
     public final StringProperty name = new SimpleStringProperty("");
     public final StringProperty phone = new SimpleStringProperty("");
-    public final DateInput day = new DateInput();
+    public final DateInput day = DateInput.ahead();
     public final ObjectProperty<LocalDate> date = day.value;
     public final TimeInput clock = new TimeInput();
     public final ObjectProperty<LocalTime> time = clock.value;
@@ -36,6 +36,8 @@ public final class DetailModel {
     private final long id;
     private final Runnable changed;
     private boolean working;
+
+    private static final String MISSING = "Falta este dato.";
 
     public DetailModel(AppContext context, long id, Runnable changed) {
         this.context = context;
@@ -81,13 +83,16 @@ public final class DetailModel {
             error.set("La fecha no es válida. Escríbala como dd/mm/aaaa.");
             return;
         }
-        if (!clock.commit()) {
-            // Said under the field.
-            error.set(null);
-            return;
+        boolean goodTime = clock.commit();
+        // An empty field says so under it.
+        if (date.get() == null) {
+            day.error.set(MISSING);
+        }
+        if (goodTime && time.get() == null) {
+            clock.error.set(MISSING);
         }
         if (date.get() == null || time.get() == null) {
-            error.set("Escriba la fecha y la hora.");
+            error.set(null);
             return;
         }
         LocalDateTime start = LocalDateTime.of(date.get(), time.get());

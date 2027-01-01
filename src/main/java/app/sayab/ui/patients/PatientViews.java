@@ -132,11 +132,11 @@ public final class PatientViews {
             Widgets.checked("Apellido materno (al menos uno)",
                     Widgets.field(model.maternalSurname), invalid, Field.SURNAME,
                     "Escriba al menos un apellido."),
-            Widgets.checked("Sexo", Widgets.choice(
+            Widgets.checked("Sexo", Widgets.options(
                     List.of(Patients.Sex.values()), model.sex, Labels::sex),
                     invalid, Field.SEX, "Falta este dato."),
             Widgets.checked("Fecha de nacimiento", Widgets.date(model.birth),
-                    invalid, Field.BIRTH_DATE, "Escriba una fecha como dd/mm/aaaa."),
+                    invalid, Field.BIRTH_DATE, Widgets.dateReason(model.birth)),
             Widgets.checked("Tipo de sangre", Widgets.choice(
                     List.of(Patients.BloodGroup.values()), model.bloodGroup,
                     Labels::bloodGroup), invalid, Field.BLOOD_GROUP, "Falta este dato."),
