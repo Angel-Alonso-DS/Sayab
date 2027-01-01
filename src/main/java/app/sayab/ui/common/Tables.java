@@ -12,8 +12,10 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 
-/** The tables of the design (§5): as tall as their rows, and a row opens what it names. */
+/** The tables of the design (§5): a row opens what it names. As tall as their rows. */
 public final class Tables {
 
     private static final double ROW = 40;
@@ -55,6 +57,20 @@ public final class Tables {
             }
         });
         return table;
+    }
+
+    /**
+     * For a table that takes the height left to it and scrolls on its own, instead of being as
+     * tall as its rows. It asks for no more than {@code rows} of them.
+     */
+    public static void fillHeight(TableView<?> table, int rows) {
+        table.prefHeightProperty().unbind();
+        table.minHeightProperty().unbind();
+        double least = HEADER + ROW * rows + 8;
+        table.setMinHeight(least);
+        table.setPrefHeight(least);
+        table.setMaxHeight(Double.MAX_VALUE);
+        VBox.setVgrow(table, Priority.ALWAYS);
     }
 
     public static <T> void column(TableView<T> table, String title, double width,

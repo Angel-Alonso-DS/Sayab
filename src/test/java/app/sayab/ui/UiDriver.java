@@ -19,6 +19,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import javafx.application.Platform;
+import javafx.geometry.Orientation;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -29,8 +30,10 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
@@ -362,7 +365,7 @@ final class UiDriver implements AutoCloseable {
                         .anyMatch(child -> child instanceof Text shown
                                 && !shown.getText().replace("\n", "")
                                         .equals(labeled.getText().replace("\n", ""))
-                                && shown.getText().contains("…")))
+                                && shown.getText().contains(labeled.getEllipsisString())))
                 .map(Labeled::getText)
                 .toList());
     }
@@ -438,6 +441,36 @@ final class UiDriver implements AutoCloseable {
             return page.getContent().getLayoutBounds().getHeight()
                     - page.getViewportBounds().getHeight();
         });
+    }
+
+    /** The sizes of the fonts written on the indicator cards of Home. */
+    Set<Double> cardFontSizes() {
+        return fx(() -> nodes().stream()
+                .filter(node -> node.getStyleClass().contains("indicadora"))
+                .flatMap(card -> card.lookupAll(".text").stream())
+                .filter(node -> node instanceof Text shown && !shown.getText().isEmpty())
+                .map(node -> ((Text) node).getFont().getSize())
+                .collect(Collectors.toSet()));
+    }
+
+    /**
+     * Each table in sight, from the top: its height, its rows and whether it has to scroll to show
+     * them all.
+     */
+    List<TableSize> tables() {
+        settle();
+        return fx(() -> nodes().stream()
+                .filter(node -> node instanceof TableView<?>)
+                .map(node -> (TableView<?>) node)
+                .map(table -> new TableSize(table.getHeight(), table.getItems().size(),
+                        table.lookupAll(".scroll-bar").stream()
+                                .anyMatch(bar -> bar instanceof ScrollBar scroll
+                                        && scroll.getOrientation() == Orientation.VERTICAL
+                                        && scroll.isVisible())))
+                .toList());
+    }
+
+    record TableSize(double height, int rows, boolean scrolls) {
     }
 
     /** The bounds in the window of the first node in sight with that style class. */
@@ -586,6 +619,10 @@ final class UiDriver implements AutoCloseable {
 
     /** Patients and appointments around the date of the test clock, all made up. */
     void fillWithMadeUpData() {
+        fillWithMadeUpData("Paciente");
+    }
+
+    void fillWithMadeUpData(String givenNames) {
         onWorker(() -> {
             var patients = context.clinic().patients();
             var appointments = context.clinic().appointments();
@@ -593,7 +630,7 @@ final class UiDriver implements AutoCloseable {
                 "Simulada", "Ensayo", "Modelo", "Borrador", "Supuesta", "Inventada", "Patrón"};
             List<Long> ids = new ArrayList<>();
             for (int i = 0; i < surnames.length; i++) {
-                ids.add(patients.create(new app.sayab.clinic.Patients.Data("Paciente",
+                ids.add(patients.create(new app.sayab.clinic.Patients.Data(givenNames,
                         surnames[i], "Prueba", app.sayab.clinic.Patients.Sex.F,
                         java.time.LocalDate.of(1960 + i * 3, i + 1, i + 3),
                         app.sayab.clinic.Patients.BloodGroup.UNKNOWN,
@@ -620,6 +657,19 @@ final class UiDriver implements AutoCloseable {
 
     long onWorkerCreateIncomplete(String name, String phone) {
         return onWorker(() -> context.clinic().patients().createIncomplete(name, phone).id());
+    }
+
+    /** Seven more appointments after the five of the sample day: twelve in all. */
+    void fillTheDay() {
+        long patient = patientId("Ejemplo");
+        onWorker(() -> {
+            var appointments = context.clinic().appointments();
+            for (int i = 0; i < 7; i++) {
+                appointments.schedule(patient,
+                        TestData.TODAY.atTime(14, 0).plusHours(i));
+            }
+            return null;
+        });
     }
 
     long patientId(String text) {

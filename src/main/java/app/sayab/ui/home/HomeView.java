@@ -10,6 +10,9 @@ import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -41,6 +44,9 @@ public final class HomeView {
         Tables.column(today, "Hora", 60, HomeModel.Visit::time);
         Tables.drawn(today, "Estado", 130, visit -> Widgets.state(visit.status()));
 
+        // It takes what the rest of the page leaves, with at least two rows.
+        Tables.fillHeight(today, 2);
+
         TableView<HomeModel.Recent> recent = Tables.of(model.recent,
                 patient -> actions.patient().accept(patient.patientId()),
                 "Todavía no hay pacientes.");
@@ -58,7 +64,7 @@ public final class HomeView {
 
         Button drafts = indicator("Notas por cerrar",
                 Bindings.size(model.drafts).asString(), () -> showDrafts(model, actions));
-        VBox indicators = new VBox(4,
+        VBox indicators = new VBox(2,
                 indicator("Próxima cita", model.next, null),
                 indicator("Citas pendientes", model.pending.asString(), null),
                 indicator("Citas de hoy", model.visits.asString(), null),
@@ -68,10 +74,14 @@ public final class HomeView {
 
         VBox latest = new VBox(4, heading("Últimos pacientes",
                 Widgets.button("+ Nuevo paciente", actions.register(), "primario")), recent);
-        VBox page = new VBox(4, notices, Widgets.bound(model.error, "error"),
-                new HBox(20, visits, indicators), latest);
+        HBox day = new HBox(20, visits, indicators);
+        VBox.setVgrow(day, Priority.ALWAYS);
+        VBox page = new VBox(4, notices, Widgets.bound(model.error, "error"), day, latest);
         page.getStyleClass().add("inicio");
-        return Widgets.page(page);
+        ScrollPane scroll = Widgets.page(page);
+        // As tall as the window while it fits; the page scrolls only when even that is too much.
+        scroll.setFitToHeight(true);
+        return scroll;
     }
 
     private static HBox heading(String title, Button action) {
@@ -83,12 +93,21 @@ public final class HomeView {
     // With nothing to open it is only a card.
     private static Button indicator(String title, ObservableValue<String> value,
             Runnable action) {
-        Button card = Widgets.button(title, action == null ? () -> { } : action, "indicadora");
-        card.textProperty().bind(value.map(text -> title + "\n" + text));
+        // The name, above and smaller than what it counts.
+        Button card = Widgets.button("", action == null ? () -> { } : action, "indicadora");
+        card.textProperty().bind(value);
+        card.setGraphic(new Label(title));
+        card.setContentDisplay(ContentDisplay.TOP);
+        // The line of Baloo 2 has room to spare below its letters.
+        card.setGraphicTextGap(-3);
+        card.accessibleTextProperty().bind(value.map(text -> title + ": " + text));
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(Double.MAX_VALUE);
         card.setMinWidth(0);
-        card.setWrapText(true);
+        // The column is short of room before the cards are: they keep both lines.
+        // One line each, and a long name ends in "...": a second line would not fit. The table
+        // beside it has the name in full.
+        card.setMinHeight(Region.USE_PREF_SIZE);
         if (action == null) {
             card.setFocusTraversable(false);
             card.setMouseTransparent(true);

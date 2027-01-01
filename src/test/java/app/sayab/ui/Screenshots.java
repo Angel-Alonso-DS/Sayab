@@ -46,8 +46,8 @@ public final class Screenshots {
                 new Screenshots(output, ui, window[0] + "x" + window[1]).walk();
             }
         }
-        // Common screens at 100 % and 150 %, as the prototype build shows them.
-        for (int[] screen : new int[][] {{1366, 768}, {1280, 720}}) {
+        // The client area of a maximized window at 100 % and 150 %, as the prototype shows it.
+        for (int[] screen : new int[][] {{1366, 689}, {1280, 641}}) {
             try (UiDriver ui = new UiDriver(workspace(),
                     WindowFit.of(0, 0, screen[0], screen[1]), true)) {
                 new Screenshots(output, ui, screen[0] + "x" + screen[1]).commonScreens();
@@ -85,6 +85,7 @@ public final class Screenshots {
         ui.confirmCode(ui.firstStartUpToCode("usuaria", "frase de prueba uno"));
         ui.click("Usar esta carpeta");
         ui.fillWithMadeUpData();
+        ui.fillTheDay();
         ui.click("Pacientes");
         shot("06-pacientes");
         ui.click("Inicio");

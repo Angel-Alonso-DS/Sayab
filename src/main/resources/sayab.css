@@ -111,6 +111,7 @@
     -fx-text-alignment: center;
     -fx-padding: 2px 8px 0 8px;
 }
+.indicadora > .label { -fx-font-size: 13px; }
 .button.peligro { -fx-border-color: -sayab-error; -fx-text-fill: -sayab-error; }
 .button.terciario { -fx-background-color: transparent; -fx-border-color: transparent; }
 .button.terciario:hover { -fx-background-color: -sayab-fila-hover; }

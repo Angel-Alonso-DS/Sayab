@@ -294,21 +294,45 @@ class WindowTest {
         }
     }
 
-    // The prototype band takes height too. The sample day has five appointments.
+    // The client areas of a maximized window at 100 % and 150 %, and the two window sizes; the
+    // prototype band takes height too.
     @Test
-    void homeNeedsNoScrollBarAt1366x768Or1280x720() {
+    void homeNeedsNoScrollBarWithTwelveAppointments() {
         int run = 0;
-        for (int[] size : new int[][] {{1366, 768}, {1280, 720}}) {
+        for (int[] size : new int[][] {{1366, 768}, {1366, 689}, {1280, 720}, {1280, 641}}) {
+            String where = size[0] + "x" + size[1];
             ui.close();
             ui = new UiDriver(temporary.resolve("home" + run++),
                     WindowFit.of(0, 0, size[0], size[1]), true);
             install();
             ui.fillWithMadeUpData();
+            ui.fillTheDay();
             ui.click("Pacientes");
             ui.click("Inicio");
-            assertTrue(ui.overflow() <= 0, size[0] + ": " + ui.overflow());
-            assertEquals(List.of(), ui.cut(), size[0] + "x" + size[1]);
+            assertTrue(ui.text().contains("11\nCitas de hoy\n"), where + ui.text());
+            assertEquals(Set.of(13.0, 15.0), ui.cardFontSizes(), where);
+            assertTrue(ui.overflow() <= 0, where + " overflows by " + ui.overflow());
+            assertEquals(List.of(), ui.cut(), where);
+            var today = ui.tables().get(0);
+            var recent = ui.tables().get(1);
+            // The day scrolls on its own; the five latest patients are all in sight.
+            assertEquals(12, today.rows(), where);
+            assertTrue(today.scrolls(), where + today);
+            assertEquals(5, recent.rows(), where);
+            assertFalse(recent.scrolls(), where + recent);
         }
+    }
+
+    @Test
+    void aLongNameInTheNextAppointmentDoesNotMakeHomeTaller() {
+        ui.close();
+        ui = new UiDriver(temporary.resolve("largo"), WindowFit.of(0, 0, 1280, 641), true);
+        install();
+        ui.fillWithMadeUpData("Nombre Ficticio Larguísimo");
+        ui.click("Pacientes");
+        ui.click("Inicio");
+        assertTrue(ui.text().contains("10:00 con Nombre Ficticio"), ui.text());
+        assertTrue(ui.overflow() <= 0, "overflows by " + ui.overflow());
     }
 
     @Test
