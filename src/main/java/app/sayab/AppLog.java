@@ -41,7 +41,16 @@ public final class AppLog {
 
     /** Records a failure by exception type and database error code only. */
     public static void failure(Logger logger, String event, Throwable error) {
+        logger.severe(describe(event, error));
+    }
+
+    /** The same for what the rules refuse in normal use: nothing is broken. */
+    public static void refusal(Logger logger, String event, Throwable error) {
+        logger.info(describe(event, error));
+    }
+
+    private static String describe(String event, Throwable error) {
         String code = error instanceof SQLException sql ? " code " + sql.getErrorCode() : "";
-        logger.severe(event + " [" + error.getClass().getName() + code + "]");
+        return event + " [" + error.getClass().getName() + code + "]";
     }
 }

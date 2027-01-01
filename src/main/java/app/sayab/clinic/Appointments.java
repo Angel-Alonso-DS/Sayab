@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Optional;
 
 /** The agenda (RQ-20 to RQ-25). Times are local. */
 public final class Appointments {
@@ -105,6 +106,27 @@ public final class Appointments {
             setStatus(id, Status.DONE);
             return null;
         });
+    }
+
+    /** The first appointment in the way of a new one at {@code start}, if any. */
+    public Optional<Appointment> conflictAt(LocalDateTime start) {
+        return store.read(() -> conflict(start, "(SELECT duracion_cita_min FROM configuracion)",
+                0));
+    }
+
+    /** The same for moving an appointment, which keeps its length. */
+    public Optional<Appointment> conflictOfMoving(long id, LocalDateTime start) {
+        return store.read(() -> conflict(start,
+                "(SELECT duracion_min FROM citas WHERE id = " + id + ")", id));
+    }
+
+    private Optional<Appointment> conflict(LocalDateTime start, String minutes, long except)
+            throws SQLException {
+        // The rule of the triggers of the schema.
+        return store.optional("SELECT * FROM citas WHERE id <> ? AND estado <> 'cancelada'"
+                + " AND inicio < strftime('%Y-%m-%d %H:%M', ?, '+' || " + minutes
+                + " || ' minutes') AND fin > ? ORDER BY inicio, id LIMIT 1",
+                Appointments::appointment, except, text(start), text(start));
     }
 
     public Appointment find(long id) {

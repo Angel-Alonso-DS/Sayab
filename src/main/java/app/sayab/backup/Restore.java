@@ -1,5 +1,6 @@
 package app.sayab.backup;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.clinic.Clinic;
 import app.sayab.db.Database;
@@ -65,6 +66,7 @@ public final class Restore {
      * another name is not listed, although it can still be restored.
      */
     public static List<Available> available(Path folder) throws BackupException {
+        ThreadGuard.check();
         List<Named> found = new ArrayList<>();
         if (!Files.isDirectory(folder)) {
             return List.of();
@@ -114,6 +116,7 @@ public final class Restore {
     }
 
     private Prepared prepare(Path backup, Opener opener) throws BackupException {
+        ThreadGuard.check();
         try {
             BackupFormat.Header header;
             try (InputStream in = Files.newInputStream(backup)) {
@@ -196,6 +199,7 @@ public final class Restore {
 
         /** Returns the folder where the former data were moved, if there were any. */
         public Optional<Path> commit() throws BackupException {
+            ThreadGuard.check();
             if (done) {
                 throw new IllegalStateException("Already used");
             }
@@ -277,6 +281,7 @@ public final class Restore {
      * otherwise, and empties the temporary folder.
      */
     public void recoverInterrupted() throws BackupException {
+        ThreadGuard.check();
         try {
             recoverMarked(true);
             if (Files.isDirectory(folders.tmp())) {

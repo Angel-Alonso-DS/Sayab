@@ -1,5 +1,6 @@
 package app.sayab.backup;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,5 +64,17 @@ class DataFoldersTest {
             siblings(folders, base.resolve("propia"));
             assertEquals(base.resolve("propia/logs"), folders.logs());
         }
+    }
+
+    @Test
+    void aPrototypeBuildKeepsItsDataApart() {
+        Path home = Path.of("casa");
+
+        DataFolders windows = DataFolders.resolve(Map.of(), "Windows 11", home, true);
+        DataFolders linux = DataFolders.resolve(Map.of(), "Linux", home, true);
+
+        assertEquals("Sayab-Prototipo", windows.root().getFileName().toString());
+        assertEquals("sayab-prototipo", linux.root().getFileName().toString());
+        assertNotEquals(DataFolders.resolve(Map.of(), "Linux", home).root(), linux.root());
     }
 }

@@ -1,5 +1,6 @@
 package app.sayab.security;
 
+import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.clinic.Clinic;
 import app.sayab.clinic.ClinicException;
@@ -43,16 +44,19 @@ public final class Access {
 
     /** Whether the first start has been completed. */
     public boolean installed() {
+        ThreadGuard.check();
         return Files.exists(directory.resolve(Database.FILE_NAME));
     }
 
     /** To show it already written at login; empty before the first start. */
     public Optional<String> username() {
+        ThreadGuard.check();
         return installed() ? Optional.of(guarded(keys::username)) : Optional.empty();
     }
 
     /** How long until another attempt is evaluated. */
     public Duration retryAfter() {
+        ThreadGuard.check();
         return guarded(attempts::remaining);
     }
 
@@ -62,6 +66,15 @@ public final class Access {
      */
     public FirstStart prepareFirstStart(Profile.Doctor doctor, String username,
             char[] password) {
+        return prepareFirstStart(doctor, username, password, null);
+    }
+
+    /**
+     * The same, keeping the code of {@code former}, if any: going back to change the account does
+     * not change a code that may already be written down. The former one is left to the caller.
+     */
+    public FirstStart prepareFirstStart(Profile.Doctor doctor, String username,
+            char[] password, FirstStart former) {
         requireNotInstalled();
         String name = username == null ? "" : clean(username);
         if (name.isEmpty() || name.length() > 100) {
@@ -72,7 +85,8 @@ public final class Access {
             throw new AccessException.NotAccepted("Faltan el nombre o la cédula profesional.");
         }
         PasswordPolicy.check(password, name, doctor.name());
-        return new FirstStart(doctor, name, password.clone());
+        return new FirstStart(doctor, name, password.clone(),
+                former == null ? RecoveryCode.generate() : former.recoveryCode());
     }
 
     /** A first start waiting for the recovery code to be confirmed. */
@@ -81,10 +95,12 @@ public final class Access {
         private final Profile.Doctor doctor;
         private final String username;
         private final char[] password;
-        private final char[] code = RecoveryCode.generate();
+        private final char[] code;
         private boolean used;
 
-        private FirstStart(Profile.Doctor doctor, String username, char[] password) {
+        private FirstStart(Profile.Doctor doctor, String username, char[] password,
+                char[] code) {
+            this.code = code;
             this.doctor = doctor;
             this.username = username;
             this.password = password;
@@ -98,6 +114,7 @@ public final class Access {
 
         /** Creates the data key, the key file and the database, and logs in. */
         public Session commit() {
+            ThreadGuard.check();
             requireUnused();
             requireNotInstalled();
             byte[] dataKey = Crypto.random(Crypto.KEY_LENGTH);
@@ -154,7 +171,20 @@ public final class Access {
         }
     }
 
+    /** Why a password would not be accepted, to explain it while it is typed. */
+    public static Optional<String> passwordProblem(char[] password, String username,
+            String doctorName) {
+        try {
+            PasswordPolicy.check(password, username == null ? "" : username.strip(),
+                    doctorName == null ? "" : doctorName);
+            return Optional.empty();
+        } catch (AccessException.NotAccepted e) {
+            return Optional.of(e.getMessage());
+        }
+    }
+
     public Session login(String username, char[] password) {
+        ThreadGuard.check();
         requireInstalled();
         return guarded(() -> {
             attempts.requireNoWait();
@@ -178,6 +208,7 @@ public final class Access {
 
     /** Sets a new password with the recovery code, and logs in (RQ-33). */
     public Session recover(char[] code, char[] newPassword) {
+        ThreadGuard.check();
         requireInstalled();
         return guarded(() -> {
             attempts.requireNoWait();
@@ -270,7 +301,8 @@ public final class Access {
             return task.run();
         } catch (IOException | UncheckedIOException | SQLException | ClinicException e) {
             AppLog.failure(LOG, "Access operation failed", e);
-            throw new AccessException("No se pudo completar la operación.");
+            throw new AccessException("No se pudo terminar. Intente de nuevo y, si vuelve"
+                    + " a pasar, cierre y abra Sayab.");
         }
     }
 }
