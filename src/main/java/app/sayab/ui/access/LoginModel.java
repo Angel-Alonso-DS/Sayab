@@ -55,14 +55,11 @@ public final class LoginModel {
     public void tick() {
         Duration left = waitUntil == null ? Duration.ZERO
                 : Duration.between(context.clock().instant(), waitUntil);
+        // Only the wait is said while it lasts.
         if (left.isPositive()) {
-            long seconds = left.plusMillis(999).toSeconds();
-            // Only the wait is said while it lasts.
             error.set(null);
-            waiting.set("Demasiados intentos. Espere " + seconds + " s.");
-        } else {
-            waiting.set("");
         }
+        waiting.set(Messages.waiting(left));
     }
 
     public void login() {

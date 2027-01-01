@@ -8,6 +8,8 @@ import app.sayab.documents.Documents;
 import app.sayab.security.Session;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.logging.Logger;
@@ -38,10 +40,12 @@ public final class SessionController {
     private final StringProperty notice = new SimpleStringProperty();
     private final StringProperty unlockError = new SimpleStringProperty();
     private final BooleanProperty unlocking = new SimpleBooleanProperty();
+    private final StringProperty unlockWait = new SimpleStringProperty("");
     private final BooleanProperty backingUp = new SimpleBooleanProperty();
     private final BooleanProperty discardQuestion = new SimpleBooleanProperty();
     private final StringProperty closeProblem = new SimpleStringProperty();
 
+    private Instant waitUntil;
     private State beforeLock;
     private State beforeClose;
     private Intent intent;
@@ -74,6 +78,11 @@ public final class SessionController {
 
     public BooleanProperty unlockingProperty() {
         return unlocking;
+    }
+
+    /** How long until the lock screen takes another attempt; empty when there is no wait. */
+    public StringProperty unlockWaitProperty() {
+        return unlockWait;
     }
 
     /** True while the backup of the first lock of the day is being made. */
@@ -135,11 +144,25 @@ public final class SessionController {
         }
     }
 
-    /** Called every second. */
+    /** Called every second: locks when idle, and counts a wait down. */
     public void tick() {
         if (lockable() && idle.expired()) {
             lock();
         }
+        countDown();
+    }
+
+    private Duration waitLeft() {
+        return waitUntil == null ? Duration.ZERO
+                : Duration.between(context.clock().instant(), waitUntil);
+    }
+
+    private void countDown() {
+        Duration left = waitLeft();
+        if (left.isPositive()) {
+            unlockError.set(null);
+        }
+        unlockWait.set(Messages.waiting(left));
     }
 
     private boolean lockable() {
@@ -152,6 +175,8 @@ public final class SessionController {
         }
         beforeLock = state();
         unlockError.set(null);
+        waitUntil = null;
+        unlockWait.set("");
         state.set(State.LOCKED);
         // At the first lock of a day without a backup, one is made meanwhile.
         context.worker().run(() -> {
@@ -172,7 +197,7 @@ public final class SessionController {
 
     /** The array is wiped once used. */
     public void unlock(char[] password) {
-        if (state() != State.LOCKED || unlocking.get()) {
+        if (state() != State.LOCKED || unlocking.get() || waitLeft().isPositive()) {
             Arrays.fill(password, '\0');
             return;
         }
@@ -195,7 +220,16 @@ public final class SessionController {
         }, error -> {
             unlocking.set(false);
             unlockError.set(Messages.of(error));
+            askWait();
         });
+    }
+
+    // After a failure: whether the next attempt has to wait.
+    private void askWait() {
+        context.worker().run(() -> context.access().retryAfter(), remaining -> {
+            waitUntil = context.clock().instant().plus(remaining);
+            countDown();
+        }, error -> unlockError.set(Messages.of(error)));
     }
 
     public void requestLogout() {

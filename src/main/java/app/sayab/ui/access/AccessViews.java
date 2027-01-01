@@ -212,8 +212,10 @@ public final class AccessViews {
                 Widgets.label("Sayab está bloqueado", "titulo"),
                 Widgets.titled("Contraseña", password),
                 Widgets.row(Widgets.primary("Desbloquear", unlock,
-                        controller.unlockingProperty()), progress),
+                        Bindings.or(controller.unlockingProperty(),
+                                controller.unlockWaitProperty().isNotEmpty())), progress),
                 message,
+                Widgets.bound(controller.unlockWaitProperty(), "error"),
                 Widgets.bound(controller.unlockErrorProperty(), "error"));
     }
 
