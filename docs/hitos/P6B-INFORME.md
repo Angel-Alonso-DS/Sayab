@@ -101,7 +101,7 @@ Rama `hito/p6b-alineacion-visual`, desde `hito/p6-interfaz-base`. Plan en `P6B-P
 
 ```
 nix develop -c ./gradlew --offline check --rerun-tasks    BUILD SUCCESSFUL
-323 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
+327 pruebas, 0 fallas, 0 omitidas (antes 290; 261 antes de la primera prueba manual)
 nix develop -c ./gradlew --offline screenshots            BUILD SUCCESSFUL
 ```
 
@@ -310,3 +310,18 @@ Informado por el usuario: la tabla con la barra, Espacio, las confirmaciones y l
 **Decisiones posteriores:** aprobadas la carpeta inicial de «Elegir otro archivo…» (la que la usuaria elige está dentro de la base cifrada y no se puede leer antes de restaurar) y «Complete los datos marcados en rojo.» en el alta. En Agendar, una búsqueda sin coincidencias dice «Ningún paciente coincide con la búsqueda. Elija «Paciente nuevo» para registrarlo.» (`theListOfTheAppointmentForm…`). La prueba del código conservado cambia la contraseña al volver atrás: abren la nueva y el código; la anterior, no.
 
 En Windows: en Agendar, busque un nombre que no exista.
+
+### Tercera prueba en Windows y últimos ajustes
+
+Informado por el usuario: correctos el marco del foco, «Esa fecha no existe.», la lista de Agendar vacía y sin coincidencias, la carpeta inicial del selector y el código conservado. Con esto quedan probadas en Windows las cinco correcciones del apartado anterior.
+
+| Punto | Cambio | Prueba |
+|---|---|---|
+| Búsqueda de Agendar con un archivado | «<Nombre> está archivado. Desarchívelo en Pacientes para agendarle una cita.» | `aSearchThatMatchesOneArchivedPatient…` |
+| Con varios archivados | «Hay pacientes archivados con ese nombre. Desarchive el que busca en Pacientes para agendarle una cita.» | `…SeveralArchivedPatients…` |
+| Sin nadie, activo ni archivado | Invita a usar «Paciente nuevo» | `…NobodyAtAll…` |
+| «Elija un paciente de la lista.» | Desaparece al escribir en la búsqueda o al elegir | `theWantOfAPatientGoesAway…` |
+
+Los archivados solo se consultan cuando no hay ningún activo que coincida.
+
+**Sin comprobar en Windows:** los cuatro puntos de este apartado. En Agendar: busque un paciente archivado, dos con el mismo apellido archivados y uno que no exista; pulse «Agendar» sin elegir y escriba.
