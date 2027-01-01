@@ -97,7 +97,8 @@
     -fx-padding: 0 4px;
 }
 .button.enlace:hover, .button.enlace:focused { -fx-underline: true; }
-.button.enlace:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo; -fx-background-insets: -4px, -2px; }
+.button.enlace:focus-visible,
+.button.enlace:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo; -fx-background-insets: -4px, -2px; }
 
 /* A card with a figure (design §5); a button only where it opens something. */
 .indicadora, .button.indicadora, .button.indicadora:hover {
@@ -115,7 +116,8 @@
 .button.peligro { -fx-border-color: -sayab-error; -fx-text-fill: -sayab-error; }
 .button.terciario { -fx-background-color: transparent; -fx-border-color: transparent; }
 .button.terciario:hover { -fx-background-color: -sayab-fila-hover; }
-.button.terciario:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo; }
+.button.terciario:focus-visible,
+.button.terciario:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo; }
 .grupo { -fx-padding: 12px 0 0 0; -fx-border-color: -sayab-borde transparent transparent transparent; -fx-border-width: 2px 0 0 0; }
 .button.pagina { -fx-padding: 6px 12px 4px 12px; }
 
@@ -146,20 +148,26 @@
 .radio-button, .check-box { -fx-background-color: transparent; }
 
 /* The keyboard focus: a ring of 2 px, 2 px away. */
-.button:focus-visible, .toggle-button:focus-visible {
+.button:focus-visible, .toggle-button:focus-visible,
+.button:foco-teclado, .toggle-button:foco-teclado {
     -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo;
     -fx-background-insets: -4px, -2px, 0;
 }
-.button.primario:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-primario; }
-.toggle-button:selected:focus-visible, .button.vista-activa:focus-visible {
+.button.primario:focus-visible,
+.button.primario:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-primario; }
+.toggle-button:selected:focus-visible, .button.vista-activa:focus-visible,
+.toggle-button:selected:foco-teclado, .button.vista-activa:foco-teclado {
     -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-acento;
 }
 .text-field:focus-visible, .password-field:focus-visible, .combo-box-base:focus-visible,
-.table-view:focus-visible, .list-view:focus-visible {
+.table-view:focus-visible, .list-view:focus-visible,
+.text-field:foco-teclado, .password-field:foco-teclado, .combo-box-base:foco-teclado,
+.table-view:foco-teclado, .list-view:foco-teclado {
     -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-fondo;
     -fx-background-insets: -4px, -2px, 0;
 }
-.radio-button:focus-visible > .radio, .check-box:focus-visible > .box {
+.radio-button:focus-visible > .radio, .check-box:focus-visible > .box,
+.radio-button:foco-teclado > .radio, .check-box:foco-teclado > .box {
     -fx-border-color: -sayab-primario;
     -fx-border-width: 2px;
     -fx-border-insets: -4px;
@@ -178,7 +186,8 @@
 }
 .menu .button:hover { -fx-background-color: -sayab-fila-hover; }
 .menu .button.activo { -fx-background-color: -sayab-primario; -fx-text-fill: -sayab-fondo; }
-.menu .button.activo:focus-visible { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-primario; }
+.menu .button.activo:focus-visible,
+.menu .button.activo:foco-teclado { -fx-background-color: -sayab-primario, -sayab-fondo, -sayab-primario; }
 .menu .button:disabled { -fx-opacity: 1; -fx-text-fill: -sayab-desactivado; }
 .menu .icono { -fx-background-color: -sayab-primario; }
 .menu .button.activo .icono { -fx-background-color: -sayab-fondo; }
@@ -298,11 +307,13 @@
     -fx-padding: 8px 12px 6px 12px;
 }
 .button.renglon:hover { -fx-background-color: -sayab-fila-hover; }
-.button.dia:focus-visible, .button.flecha:focus-visible, .button.renglon:focus-visible {
+.button.dia:focus-visible, .button.flecha:focus-visible, .button.renglon:focus-visible,
+.button.dia:foco-teclado, .button.flecha:foco-teclado, .button.renglon:foco-teclado {
     -fx-border-color: -sayab-primario;
     -fx-border-width: 2px;
 }
-.button.dia.elegido:focus-visible { -fx-background-color: -sayab-primario; }
+.button.dia.elegido:focus-visible,
+.button.dia.elegido:foco-teclado { -fx-background-color: -sayab-primario; }
 .resultados, .resultados > .viewport { -fx-background-color: -sayab-fondo; -fx-background: -sayab-fondo; }
 .resultados { -fx-background-radius: 14px; -fx-border-color: -sayab-borde-campo; -fx-border-width: 2px; -fx-border-radius: 14px; -fx-padding: 4px; }
 /* The result the keyboard is on, and the one last chosen. */
@@ -310,7 +321,7 @@
     -fx-background-color: -sayab-primario, -sayab-fila-hover;
     -fx-background-insets: 0, 0 0 0 4px;
 }
-.cita.cita-resaltada, .cita:focus-visible { -fx-border-color: -sayab-texto; -fx-border-width: 3px; -fx-border-style: solid; }
+.cita.cita-resaltada, .cita:focus-visible, .cita:foco-teclado { -fx-border-color: -sayab-texto; -fx-border-width: 3px; -fx-border-style: solid; }
 .linea { -fx-stroke: -sayab-borde; }
 .hueco-hora { -fx-fill: -sayab-texto-secundario; }
 .cita { -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-padding: 2px 6px; -fx-cursor: hand; }

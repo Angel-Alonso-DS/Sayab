@@ -2,8 +2,13 @@ package app.sayab.ui.common;
 
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.css.PseudoClass;
+import javafx.event.EventHandler;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -29,6 +34,22 @@ public final class Overlay {
     private Runnable dismissal;
     /** What had the focus when the first dialog of those in sight was opened. */
     private Node opener;
+    /** Whether the last thing done was with a key, and not with the mouse. */
+    private boolean byKeyboard;
+    /** The control that was given the focus back with its ring. */
+    private Node ringed;
+    /** JavaFX only shows :focus-visible when it moves the focus itself: the sheet styles both. */
+    private static final PseudoClass KEYBOARD_FOCUS = PseudoClass.getPseudoClass("foco-teclado");
+    private final EventHandler<KeyEvent> keys = event -> byKeyboard = true;
+    private final EventHandler<MouseEvent> clicks = event -> {
+        byKeyboard = false;
+        unring();
+    };
+    private final ChangeListener<Boolean> left = (observed, old, focused) -> {
+        if (!focused) {
+            unring();
+        }
+    };
 
     public Overlay() {
         layer.getStyleClass().add("velo");
@@ -36,6 +57,16 @@ public final class Overlay {
         layer.setOnMouseClicked(event -> {
             if (event.getTarget() == layer && event.isStillSincePress()) {
                 dismiss();
+            }
+        });
+        layer.sceneProperty().addListener((observed, old, now) -> {
+            if (old != null) {
+                old.removeEventFilter(KeyEvent.KEY_PRESSED, keys);
+                old.removeEventFilter(MouseEvent.MOUSE_PRESSED, clicks);
+            }
+            if (now != null) {
+                now.addEventFilter(KeyEvent.KEY_PRESSED, keys);
+                now.addEventFilter(MouseEvent.MOUSE_PRESSED, clicks);
             }
         });
         fade.setFromValue(0);
@@ -86,9 +117,27 @@ public final class Overlay {
             if (opener.getScene() != null && opener.getScene() == layer.getScene()
                     && !opener.isDisabled()) {
                 opener.requestFocus();
+                if (byKeyboard) {
+                    ring(opener);
+                }
             }
             opener = null;
         });
+    }
+
+    private void ring(Node node) {
+        unring();
+        ringed = node;
+        node.pseudoClassStateChanged(KEYBOARD_FOCUS, true);
+        node.focusedProperty().addListener(left);
+    }
+
+    private void unring() {
+        if (ringed != null) {
+            ringed.focusedProperty().removeListener(left);
+            ringed.pseudoClassStateChanged(KEYBOARD_FOCUS, false);
+            ringed = null;
+        }
     }
 
     /**
