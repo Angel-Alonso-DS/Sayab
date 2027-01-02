@@ -3,10 +3,8 @@ package app.sayab.clinic;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /** The rows of the documents and their audit (RQ-26, RQ-28). */
@@ -95,14 +93,21 @@ public final class DocumentLog {
                 store.list("SELECT ruta_archivo FROM documentos", r -> r.getString(1))));
     }
 
-    /** The hash that the plaintext of each file must have, withdrawn documents included. */
-    public Map<String, String> hashes() {
-        return store.read(() -> {
-            Map<String, String> hashes = new HashMap<>();
-            store.list("SELECT ruta_archivo, coalesce(hash_integridad, '') FROM documentos",
-                    r -> hashes.put(r.getString(1), r.getString(2)));
-            return hashes;
-        });
+    /** What the file of a document must be. */
+    public record Expected(long id, String fileName, long size, String hash) {
+
+        @Override
+        public String toString() {
+            return "Document " + id;
+        }
+    }
+
+    /** Every document, withdrawn ones included, with the size and hash of its plaintext. */
+    public List<Expected> expected() {
+        return store.read(() -> store.list("SELECT id, ruta_archivo,"
+                + " coalesce(tamano_bytes, 0), coalesce(hash_integridad, '') FROM documentos"
+                + " ORDER BY id",
+                r -> new Expected(r.getLong(1), r.getString(2), r.getLong(3), r.getString(4))));
     }
 
     private static Entry entry(ResultSet r) throws SQLException {

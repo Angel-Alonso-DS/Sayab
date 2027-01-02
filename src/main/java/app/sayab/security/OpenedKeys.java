@@ -79,6 +79,18 @@ public final class OpenedKeys implements AutoCloseable {
         }
     }
 
+    /** The key of one document file, from its salt. The caller wipes it. */
+    public byte[] documentFileKey(byte[] salt) {
+        requireOpen();
+        byte[] documents = DataKeys.derive(dataKey, DataKeys.DOCUMENTS);
+        try {
+            return Crypto.hkdf(documents, salt,
+                    DataKeys.DOCUMENT_FILE.getBytes(StandardCharsets.UTF_8), Crypto.KEY_LENGTH);
+        } finally {
+            Arrays.fill(documents, (byte) 0);
+        }
+    }
+
     @Override
     public void close() {
         closed = true;

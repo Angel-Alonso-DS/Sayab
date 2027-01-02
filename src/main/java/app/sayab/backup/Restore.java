@@ -3,7 +3,11 @@ package app.sayab.backup;
 import app.sayab.ThreadGuard;
 import app.sayab.AppLog;
 import app.sayab.clinic.Clinic;
+import app.sayab.clinic.ClinicException;
+import app.sayab.clinic.DocumentLog;
+import app.sayab.clinic.Patients;
 import app.sayab.db.Database;
+import app.sayab.documents.Documents;
 import app.sayab.security.AccessException;
 import app.sayab.security.OpenedKeys;
 import java.io.IOException;
@@ -12,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -101,13 +106,33 @@ public final class Restore {
     private record Named(Available backup, int order) {
     }
 
+    /** A document that could not be brought back: whose it is and its original name. */
+    public record Missing(Patients.Data patient, String document) {
+
+        // Names must not reach a log by accident.
+        @Override
+        public String toString() {
+            return "Missing document";
+        }
+    }
+
     /** Verifies the whole backup with the password it had when it was made. */
     public Prepared withPassword(Path backup, char[] password) throws BackupException {
-        return prepare(backup, keyFile -> OpenedKeys.withPassword(keyFile, password));
+        return withPassword(backup, password, Backups.Progress.NONE);
+    }
+
+    public Prepared withPassword(Path backup, char[] password, Backups.Progress progress)
+            throws BackupException {
+        return prepare(backup, keyFile -> OpenedKeys.withPassword(keyFile, password), progress);
     }
 
     public Prepared withRecoveryCode(Path backup, char[] code) throws BackupException {
-        return prepare(backup, keyFile -> OpenedKeys.withRecoveryCode(keyFile, code));
+        return withRecoveryCode(backup, code, Backups.Progress.NONE);
+    }
+
+    public Prepared withRecoveryCode(Path backup, char[] code, Backups.Progress progress)
+            throws BackupException {
+        return prepare(backup, keyFile -> OpenedKeys.withRecoveryCode(keyFile, code), progress);
     }
 
     @FunctionalInterface
@@ -115,7 +140,8 @@ public final class Restore {
         Optional<OpenedKeys> open(byte[] keyFile);
     }
 
-    private Prepared prepare(Path backup, Opener opener) throws BackupException {
+    private Prepared prepare(Path backup, Opener opener, Backups.Progress progress)
+            throws BackupException {
         ThreadGuard.check();
         try {
             BackupFormat.Header header;
@@ -131,8 +157,10 @@ public final class Restore {
                 Files.createDirectories(folders.tmp());
                 staging = Files.createTempDirectory(folders.tmp(), STAGING);
                 Archive.extract(backup, keys, staging, true);
+                List<Missing> missing = documents(backup, header.version(), staging, keys,
+                        progress);
                 Prepared prepared =
-                        new Prepared(header.created(), dataDate(), staging, keys);
+                        new Prepared(header.created(), dataDate(), staging, keys, missing);
                 ready = true;
                 return prepared;
             } finally {
@@ -151,6 +179,75 @@ public final class Restore {
             AppLog.failure(LOG, "Restore not prepared", e);
             throw new BackupException("No se pudo leer el respaldo.");
         }
+    }
+
+    /**
+     * Brings the documents that the restored database lists into {@code staging}, each one
+     * verified. A version 2 backup already put them there. One of version 3 takes them from
+     * the data of this computer, if they are there, or else from the folder beside it.
+     *
+     * @return those that are nowhere or do not verify
+     */
+    private List<Missing> documents(Path backup, int version, Path staging, OpenedKeys keys,
+            Backups.Progress progress) throws IOException {
+        byte[] databaseKey = keys.databaseKey();
+        try (Database database = Database.open(staging.resolve(Database.FILE_NAME), databaseKey)) {
+            Clinic clinic = new Clinic(database, clock);
+            List<DocumentLog.Expected> expected = clinic.documentLog().expected();
+            Path into = staging.resolve(DataFolders.DOCUMENTS);
+            Path local = folders.data().resolve(DataFolders.DOCUMENTS);
+            Path beside = backup.toAbsolutePath().resolveSibling(DocumentCopies.FOLDER);
+            List<Missing> missing = new ArrayList<>();
+            int done = 0;
+            for (DocumentLog.Expected document : expected) {
+                boolean there = Documents.isFileName(document.fileName());
+                Path target = there ? into.resolve(document.fileName()) : null;
+                if (there && version == BackupFormat.VERSION) {
+                    progress.report(++done, expected.size());
+                    there = bring(local, target, document, keys)
+                            || bring(beside, target, document, keys);
+                } else if (there) {
+                    there = Files.isRegularFile(target);
+                }
+                if (!there) {
+                    DocumentLog.Entry entry = clinic.documentLog().find(document.id());
+                    missing.add(new Missing(clinic.patients().find(entry.patientId()).data(),
+                            entry.name()));
+                }
+            }
+            return missing;
+        } catch (SQLException | ClinicException e) {
+            AppLog.failure(LOG, "Documents of the backup not listed", e);
+            throw new BackupException("No se pudo leer el respaldo.");
+        } finally {
+            Arrays.fill(databaseKey, (byte) 0);
+        }
+    }
+
+    /** Copies one document and verifies the copy, which is removed if it is not right. */
+    private boolean bring(Path folder, Path target, DocumentLog.Expected document,
+            OpenedKeys keys) throws IOException {
+        Path source = folder.resolve(document.fileName());
+        if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        boolean good = false;
+        try {
+            Publisher.copy(source, target);
+            good = Documents.isIntact(target, keys::documentFileKey, document.hash());
+        } catch (IOException e) {
+            // Without room, nothing else could be brought either.
+            if (Files.getFileStore(target.getParent()).getUsableSpace() < Files.size(source)) {
+                throw new BackupException("No hay espacio en esta computadora para restaurar.");
+            }
+            // Such as a file that OneDrive cannot download now.
+            AppLog.failure(LOG, "Document not copied", e);
+        } finally {
+            if (!good) {
+                Files.deleteIfExists(target);
+            }
+        }
+        return good;
     }
 
     /** When the current database was last written, readable even if it is damaged. */
@@ -175,13 +272,15 @@ public final class Restore {
         private final Optional<Instant> currentDataDate;
         private final Path staging;
         private final OpenedKeys keys;
+        private final List<Missing> missing;
         private boolean done;
         // Lets a test stop between the two moves, as a power cut would.
         Runnable betweenMoves = () -> {
         };
 
         private Prepared(Instant backupDate, Optional<Instant> currentDataDate, Path staging,
-                OpenedKeys keys) {
+                OpenedKeys keys, List<Missing> missing) {
+            this.missing = List.copyOf(missing);
             this.backupDate = backupDate;
             this.currentDataDate = currentDataDate;
             this.staging = staging;
@@ -190,6 +289,11 @@ public final class Restore {
 
         public Instant backupDate() {
             return backupDate;
+        }
+
+        /** The documents that will not be there after restoring. */
+        public List<Missing> missing() {
+            return missing;
         }
 
         /** Empty if there are no data to replace; anything newer than the backup is lost. */

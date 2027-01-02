@@ -1,6 +1,7 @@
 package app.sayab.backup;
 
 import app.sayab.clinic.BackupLog;
+import app.sayab.documents.IntegrityCheck;
 import app.sayab.security.Access;
 import app.sayab.security.Session;
 import java.nio.file.Files;
@@ -26,6 +27,9 @@ public final class MemoryProbe {
             Backups backups = new Backups(session, folders, clock);
             backups.chooseFolder(Path.of(args[2]));
             backup = backups.create(BackupLog.Kind.MANUAL).folderFile().orElseThrow();
+            // The weekly check reads every document, a block at a time.
+            IntegrityCheck.start(folders, session.clinic().documentLog().expected(),
+                    session.keys(), clock).await();
             System.out.println("damaged " + backups.missingOrDamagedDocuments());
         }
         Restore restore = new Restore(BackupTestBase.foldersAt(Path.of(args[1])), clock);

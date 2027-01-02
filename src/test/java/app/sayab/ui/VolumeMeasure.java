@@ -6,6 +6,7 @@ import app.sayab.backup.Restore;
 import app.sayab.clinic.BackupLog;
 import app.sayab.db.Database;
 import app.sayab.documents.Documents;
+import app.sayab.documents.IntegrityCheck;
 import app.sayab.perf.VolumeData;
 import app.sayab.security.OpenedKeys;
 import app.sayab.security.Session;
@@ -185,16 +186,27 @@ public final class VolumeMeasure {
         report("backup.missing", made[0].missingOrDamaged());
         report("data.bytes", size(folders.data()));
         Path file = made[0].folderFile().or(made[0]::localFile).orElseThrow();
+        // A later one, with the documents already in the folder.
+        clock.set(VolumeData.TODAY.plusDays(1).atTime(18, 0));
         from = System.nanoTime();
-        int missing = onWorker(() -> Documents.countMissingOrDamaged(context.session(), folders));
-        seconds("backup.documentCheck(" + missing + ")", from);
+        made[0] = onWorker(() -> backups.create(BackupLog.Kind.MANUAL));
+        seconds("backup.again", from);
+        if (chosen) {
+            report("folder.bytes", size(work.resolve("onedrive")));
+        }
+        from = System.nanoTime();
+        var expected = onWorker(() -> context.session().clinic().documentLog().expected());
+        var keys = onWorker(() -> context.session().keys());
+        IntegrityCheck.start(folders, expected, keys, context.clock()).await();
+        seconds("backup.documentCheck("
+                + onWorker(backups::missingOrDamagedDocuments) + ")", from);
 
         Path root = work.resolve("restaurado");
         Restore restore = new Restore(VolumeData.folders(root), clock);
         from = System.nanoTime();
         try (Restore.Prepared prepared =
                 restore.withPassword(file, VolumeData.PASSWORD.toCharArray())) {
-            seconds("restore.verify", from);
+            seconds("restore.verify+documents(" + prepared.missing().size() + ")", from);
             from = System.nanoTime();
             prepared.commit();
             seconds("restore.commit", from);

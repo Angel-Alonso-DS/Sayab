@@ -24,7 +24,15 @@ class TamperingTest extends BackupTestBase {
 
     @BeforeEach
     void createBackup() throws Exception {
-        Files.write(folders.data().resolve("documents/grande.bin"), random(2_500_000));
+        // A database big enough for several blocks.
+        try (var keys = session.keys();
+                var database = app.sayab.db.Database.open(
+                        folders.data().resolve(app.sayab.db.Database.FILE_NAME),
+                        keys.databaseKey());
+                var statement = database.connection().createStatement()) {
+            statement.execute("CREATE TABLE relleno (x BLOB)");
+            statement.execute("INSERT INTO relleno VALUES (randomblob(2200000))");
+        }
         backup = newest();
         original = Files.readAllBytes(backup);
         int keysLength = ByteBuffer.wrap(original).getInt(56);
@@ -60,7 +68,7 @@ class TamperingTest extends BackupTestBase {
     @Test
     void p402TheDocumentedLayout() {
         assertEquals("SAYABBAK", new String(original, 0, 8));
-        assertEquals(2, ByteBuffer.wrap(original).getShort(8));
+        assertEquals(3, ByteBuffer.wrap(original).getShort(8));
         assertEquals(clock.instant().toEpochMilli(), ByteBuffer.wrap(original).getLong(10));
         assertEquals(6, ByteBuffer.wrap(original).getShort(18));
         assertEquals(1 << 20, ByteBuffer.wrap(original).getInt(20));

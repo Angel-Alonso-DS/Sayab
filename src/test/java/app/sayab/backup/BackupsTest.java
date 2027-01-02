@@ -42,8 +42,8 @@ class BackupsTest extends BackupTestBase {
         session = new app.sayab.security.Access(foldersAt(target).data(), clock)
                 .login(USER, PASSWORD.toCharArray());
         assertEquals(1, session.clinic().patients().counts().total());
-        assertEquals("%PDF- documento ficticio",
-                Files.readString(foldersAt(target).data().resolve(DOCUMENT)));
+        // A file without a row is no document: it is not backed up.
+        assertFalse(Files.exists(foldersAt(target).data().resolve(DOCUMENT)));
     }
 
     @Test
