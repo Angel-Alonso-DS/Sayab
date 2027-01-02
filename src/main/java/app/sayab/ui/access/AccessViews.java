@@ -4,6 +4,7 @@ import app.sayab.BuildInfo;
 import app.sayab.backup.Restore;
 import app.sayab.ui.SessionController;
 import app.sayab.ui.common.Formats;
+import app.sayab.ui.common.Labels;
 import app.sayab.ui.common.Widgets;
 import java.io.File;
 import java.nio.file.Path;
@@ -14,6 +15,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
@@ -68,7 +70,9 @@ public final class AccessViews {
                                 Widgets.field(model.secondGroup)),
                         Widgets.row(Widgets.button("Atrás", model::back),
                                 Widgets.primary("Confirmar", model::codeDone, busy)));
-                case RESTORE -> body.getChildren().setAll(restore(model, busy, window));
+                case RESTORE -> body.getChildren().setAll(restore(model, busy, window),
+                        Widgets.bound(model.progress, "secundario"));
+                case MISSING -> body.getChildren().setAll(missing(model, busy));
             }
             body.getChildren().add(Widgets.bound(model.error, "error"));
         };
@@ -135,6 +139,29 @@ public final class AccessViews {
                 newPassword,
                 Widgets.row(Widgets.button("Atrás", model::back),
                         Widgets.primary("Restaurar", model::restore, busy)));
+    }
+
+    // Shown before anything is replaced; going on does not lose what is here (D-054).
+    private static Node missing(FirstStartModel model, ObservableBooleanValue busy) {
+        int count = model.missing.size();
+        VBox names = new VBox(4);
+        model.missing.forEach(one -> {
+            var line = Widgets.label(one.document() + " — " + Labels.name(one.patient()));
+            names.getChildren().add(line);
+        });
+        ScrollPane scroll = new ScrollPane(names);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(220);
+        var explanation = Widgets.label((count == 1
+                ? "1 documento no está o no se pudo verificar."
+                : Formats.number(count) + " documentos no están o no se pudieron verificar.")
+                + " Puede continuar sin " + (count == 1 ? "él" : "ellos")
+                + ", o volver y restaurar cuando la carpeta «documentos» esté completa junto al"
+                + " respaldo.");
+        return new VBox(12,
+                Widgets.label("Faltan documentos", "titulo"), explanation, scroll,
+                Widgets.row(Widgets.button("Volver", model::cancelRestore),
+                        Widgets.primary("Continuar", model::finishRestore, busy)));
     }
 
     public static Node login(LoginModel model, ObservableBooleanValue busy) {
@@ -231,6 +258,7 @@ public final class AccessViews {
                         Bindings.or(controller.unlockingProperty(),
                                 controller.unlockWaitProperty().isNotEmpty())), progress),
                 message,
+                Widgets.bound(controller.backupProgressProperty(), "secundario"),
                 Widgets.bound(controller.unlockWaitProperty(), "error"),
                 Widgets.bound(controller.unlockErrorProperty(), "error"));
     }
@@ -242,12 +270,13 @@ public final class AccessViews {
         var working = Widgets.label("Haciendo el respaldo…", "subtitulo");
         working.visibleProperty().bind(progress.visibleProperty());
         working.managedProperty().bind(progress.visibleProperty());
+        var copied = Widgets.bound(controller.backupProgressProperty(), "secundario");
         var choices = Widgets.row(
                 Widgets.button("Volver", controller::cancelClose),
                 Widgets.button("Cerrar de todos modos", controller::closeAnyway));
         choices.visibleProperty().bind(controller.closeProblemProperty().isNotNull());
         choices.managedProperty().bind(choices.visibleProperty());
-        return Widgets.centered(520, working, progress,
+        return Widgets.centered(520, working, progress, copied,
                 Widgets.bound(controller.closeProblemProperty(), "error"), choices);
     }
 }

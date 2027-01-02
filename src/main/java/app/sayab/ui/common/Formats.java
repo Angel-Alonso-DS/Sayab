@@ -33,6 +33,11 @@ public final class Formats {
     private Formats() {
     }
 
+    /** A count, with the thousands apart: 2 400. */
+    public static String number(int count) {
+        return String.format(Locale.ROOT, "%,d", count).replace(',', '\u00a0');
+    }
+
     public static String date(LocalDate date) {
         return date == null ? "" : "%02d/%s/%04d".formatted(date.getDayOfMonth(),
                 MONTHS.get(date.getMonthValue() - 1).substring(0, 3).toUpperCase(Locale.ROOT),

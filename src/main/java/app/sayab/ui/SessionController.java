@@ -1,16 +1,21 @@
 package app.sayab.ui;
 
 import app.sayab.AppLog;
+import app.sayab.backup.BackupException;
 import app.sayab.backup.Backups;
 import app.sayab.backup.Restore;
 import app.sayab.clinic.BackupLog;
 import app.sayab.documents.Documents;
+import app.sayab.documents.IntegrityCheck;
 import app.sayab.security.Session;
+import app.sayab.ui.common.Formats;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
 import javafx.beans.property.BooleanProperty;
@@ -42,6 +47,10 @@ public final class SessionController {
     private final BooleanProperty unlocking = new SimpleBooleanProperty();
     private final StringProperty unlockWait = new SimpleStringProperty("");
     private final BooleanProperty backingUp = new SimpleBooleanProperty();
+    /** How far the copy of documents is; empty while there is none. */
+    private final StringProperty backupProgress = new SimpleStringProperty("");
+    // Only touched by the worker, and by abandon once the worker is done.
+    private IntegrityCheck check;
     private final BooleanProperty discardQuestion = new SimpleBooleanProperty();
     private final StringProperty closeProblem = new SimpleStringProperty();
 
@@ -90,6 +99,10 @@ public final class SessionController {
         return backingUp;
     }
 
+    public StringProperty backupProgressProperty() {
+        return backupProgress;
+    }
+
     public BooleanProperty discardQuestionProperty() {
         return discardQuestion;
     }
@@ -121,8 +134,41 @@ public final class SessionController {
     public boolean enter(Session session) {
         context.session(session);
         Documents.open(session, context.folders());
+        checkDocuments();
         Optional<Path> folder = context.backups().folder();
         return folder.isEmpty() || !Files.isDirectory(folder.get());
+    }
+
+    // Once a week, on a thread of its own: nothing waits for it (D-054).
+    private void checkDocuments() {
+        if (check != null && check.running()) {
+            return;
+        }
+        Session session = context.session();
+        var documents = session.clinic().documentLog().expected();
+        if (!documents.isEmpty()
+                && IntegrityCheck.due(context.folders(), context.clock().instant())) {
+            check = IntegrityCheck.start(context.folders(), documents, session.keys(),
+                    context.clock());
+        }
+    }
+
+    private void stopCheck() {
+        if (check != null) {
+            check.stop();
+            check = null;
+        }
+    }
+
+    private Backups.Result backUp() throws BackupException {
+        try {
+            return context.backups().create(BackupLog.Kind.AUTOMATIC,
+                    (done, total) -> context.worker().onInterface(() -> backupProgress.set(
+                            "Copiando documentos: " + Formats.number(done) + " de "
+                                    + Formats.number(total))));
+        } finally {
+            context.worker().onInterface(() -> backupProgress.set(""));
+        }
     }
 
     /** On the interface thread, with what {@link #enter} returned. */
@@ -180,12 +226,13 @@ public final class SessionController {
         state.set(State.LOCKED);
         // At the first lock of a day without a backup, one is made meanwhile.
         context.worker().run(() -> {
+            checkDocuments();
             Backups backups = context.backups();
             if (!backups.dueOnLock()) {
                 return Optional.<Backups.Result>empty();
             }
             context.worker().onInterface(() -> backingUp.set(true));
-            return Optional.of(backups.create(BackupLog.Kind.AUTOMATIC));
+            return Optional.of(backUp());
         }, result -> {
             backingUp.set(false);
             result.flatMap(SessionController::problem).ifPresent(notice::set);
@@ -277,22 +324,32 @@ public final class SessionController {
         state.set(State.CLOSING);
         context.worker().run(() -> {
             draft.ifPresent(Runnable::run);
-            return context.backups().create(BackupLog.Kind.AUTOMATIC);
+            return backUp();
         }, result -> problem(result).ifPresentOrElse(closeProblem::set, this::finish),
                 error -> closeProblem.set("No se pudo hacer el respaldo. " + Messages.of(error)));
     }
 
-    private static Optional<String> problem(Backups.Result result) {
+    static Optional<String> problem(Backups.Result result) {
         if (result.folderFailed()) {
-            return Optional.of("El respaldo no se pudo guardar en la carpeta elegida. Quedó una"
-                    + " copia en esta computadora.");
+            return Optional.of((result.noSpace() ? Backups.NO_SPACE
+                    : "El respaldo no se pudo guardar en la carpeta elegida.")
+                    + " Quedó una copia en esta computadora.");
         }
-        if (result.missingOrDamaged() > 0) {
-            return Optional.of("El respaldo se guardó, pero " + (result.missingOrDamaged() == 1
+        List<String> problems = new ArrayList<>();
+        int missing = result.missingOrDamaged();
+        if (missing > 0) {
+            problems.add("El respaldo se guardó, pero " + (missing == 1
                     ? "1 documento falta o está dañado."
-                    : result.missingOrDamaged() + " documentos faltan o están dañados."));
+                    : Formats.number(missing) + " documentos faltan o están dañados."));
         }
-        return Optional.empty();
+        int conflicts = result.conflicts();
+        if (conflicts > 0) {
+            problems.add("En la carpeta de respaldo hay " + (conflicts == 1
+                    ? "1 documento que no coincide con el de esta computadora."
+                    : Formats.number(conflicts)
+                            + " documentos que no coinciden con los de esta computadora."));
+        }
+        return problems.isEmpty() ? Optional.empty() : Optional.of(String.join(" ", problems));
     }
 
     /** Closes despite the problem that was shown. */
@@ -312,6 +369,7 @@ public final class SessionController {
 
     private void finish() {
         context.worker().run(() -> {
+            stopCheck();
             context.session().close();
             context.session(null);
             return null;
@@ -335,6 +393,7 @@ public final class SessionController {
 
     /** Never shown to the user: lets the worker close what a test or a failure left open. */
     public void abandon() {
+        stopCheck();
         if (context.hasSession()) {
             context.session().close();
             context.session(null);

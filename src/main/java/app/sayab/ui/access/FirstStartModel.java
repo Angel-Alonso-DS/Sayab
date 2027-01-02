@@ -1,11 +1,13 @@
 package app.sayab.ui.access;
 
+import app.sayab.backup.Backups;
 import app.sayab.backup.Restore;
 import app.sayab.clinic.Profile;
 import app.sayab.security.Access;
 import app.sayab.security.Session;
 import app.sayab.ui.AppContext;
 import app.sayab.ui.Messages;
+import app.sayab.ui.common.Formats;
 import app.sayab.ui.SessionController;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,7 +30,7 @@ import javafx.collections.ObservableList;
 /** The first start (P-02): from scratch or restoring a backup. */
 public final class FirstStartModel {
 
-    public enum Step { CHOICE, DOCTOR, ACCOUNT, CODE, CONFIRM, RESTORE }
+    public enum Step { CHOICE, DOCTOR, ACCOUNT, CODE, CONFIRM, RESTORE, MISSING }
 
     public final ObjectProperty<Step> step = new SimpleObjectProperty<>(Step.CHOICE);
     public final StringProperty error = new SimpleStringProperty();
@@ -50,6 +52,10 @@ public final class FirstStartModel {
     public final ObjectProperty<Path> backupFile = new SimpleObjectProperty<>();
     public final BooleanProperty withCode = new SimpleBooleanProperty();
     public final StringProperty secret = new SimpleStringProperty("");
+    /** How far the copy of documents is while restoring; empty otherwise. */
+    public final StringProperty progress = new SimpleStringProperty("");
+    /** The documents that the backup being restored will not bring back. */
+    public final ObservableList<Restore.Missing> missing = FXCollections.observableArrayList();
     /** Where the dialog of another file opens; looked up away from the interface thread. */
     public final ObjectProperty<Path> browseFrom = new SimpleObjectProperty<>();
 
@@ -59,6 +65,8 @@ public final class FirstStartModel {
     private Access.FirstStart prepared;
     private int[] asked = {0, 1};
     private boolean working;
+    /** A verified restoration that waits for the list of missing documents to be read. */
+    private Restore.Prepared pending;
 
     public FirstStartModel(AppContext context, SessionController controller,
             RandomGenerator random) {
@@ -183,8 +191,12 @@ public final class FirstStartModel {
     }
 
     public void back() {
-        error.set(null);
         Step now = step.get();
+        // A restoration under way would go on, and replace the data, after leaving its screen.
+        if (working && now == Step.RESTORE) {
+            return;
+        }
+        error.set(null);
         if (now == Step.CONFIRM) {
             step.set(Step.CODE);
         } else if (now == Step.CODE) {
@@ -265,16 +277,48 @@ public final class FirstStartModel {
         error.set(null);
         working = true;
         char[] typed = secret.get().toCharArray();
-        char[] newPassword = password.get().toCharArray();
-        boolean[] committed = {false};
         context.worker().run(() -> {
             try {
                 Restore restore = new Restore(context.folders(), context.clock());
-                try (Restore.Prepared verified = byCode
-                        ? restore.withRecoveryCode(file, typed)
-                        : restore.withPassword(file, typed)) {
-                    verified.commit();
-                }
+                Backups.Progress copied = (done, total) -> context.worker().onInterface(
+                        () -> progress.set("Copiando documentos: " + Formats.number(done)
+                                + " de " + Formats.number(total)));
+                return byCode ? restore.withRecoveryCode(file, typed, copied)
+                        : restore.withPassword(file, typed, copied);
+            } finally {
+                Arrays.fill(typed, '\0');
+            }
+        }, verified -> {
+            working = false;
+            progress.set("");
+            pending = verified;
+            missing.setAll(verified.missing());
+            if (missing.isEmpty()) {
+                finishRestore();
+            } else {
+                step.set(Step.MISSING);
+            }
+        }, failure -> {
+            progress.set("");
+            fail(failure);
+        });
+    }
+
+    /** Replaces the data with what was verified, and gets in. */
+    public void finishRestore() {
+        if (working || pending == null) {
+            return;
+        }
+        Restore.Prepared verified = pending;
+        boolean byCode = withCode.get();
+        error.set(null);
+        working = true;
+        char[] typed = secret.get().toCharArray();
+        char[] newPassword = password.get().toCharArray();
+        boolean[] committed = {false};
+        context.worker().run(() -> {
+            try (verified) {
+                verified.commit();
                 committed[0] = true;
                 Session session = byCode
                         ? context.access().recover(typed, newPassword)
@@ -286,14 +330,31 @@ public final class FirstStartModel {
                 Arrays.fill(newPassword, '\0');
             }
         }, needsFolder -> {
+            pending = null;
             forget();
             controller.entered(needsFolder);
         }, failure -> {
+            pending = null;
             fail(failure);
             if (committed[0]) {
                 controller.toLogin("El respaldo se restauró. " + Messages.of(failure));
+            } else {
+                step.set(Step.RESTORE);
             }
         });
+    }
+
+    /** Leaves the data as they were. */
+    public void cancelRestore() {
+        if (working || pending == null) {
+            return;
+        }
+        Restore.Prepared discarded = pending;
+        pending = null;
+        context.worker().run(() -> {
+            discarded.close();
+            return null;
+        }, ignored -> step.set(Step.RESTORE), this::fail);
     }
 
     private void fail(Throwable failure) {
