@@ -83,6 +83,17 @@ tasks.register('screenshots', JavaExec) {
     doFirst { sqliteTmp.get().asFile.mkdirs() }
 }
 
+// Measurements with made-up data, by hand (see docs/hitos/P7-PRUEBAS-INFORME.md):
+// ./gradlew perf -PperfMain=app.sayab.perf.VolumeData --args="data /an/empty/folder 5"
+tasks.register('perf', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = providers.gradleProperty('perfMain')
+    jvmArgs nativeCacheArgs + headlessArgs
+    systemProperty 'pdfbox.fontcache', layout.buildDirectory.get().asFile.absolutePath
+    doFirst { sqliteTmp.get().asFile.mkdirs() }
+}
+
 // The jars that jpackage turns into the Windows application (see windows-package.yml).
 tasks.register('jpackageInput', Sync) {
     from tasks.named('jar')
