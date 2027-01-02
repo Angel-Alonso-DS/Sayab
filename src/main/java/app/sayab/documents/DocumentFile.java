@@ -18,6 +18,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -98,7 +99,8 @@ final class DocumentFile {
             throws IOException, DocumentException {
         byte[] content = null;
         boolean verified = false;
-        try (InputStream plain = open(file, session)) {
+        try (InputStream plain = open(file, file.getFileName().toString(),
+                session::documentFileKey)) {
             content = plain.readNBytes(maxSize + 1);
             if (content.length > maxSize || !HexFormat.of()
                     .formatHex(sha256().digest(content)).equals(expectedHash)) {
@@ -119,10 +121,11 @@ final class DocumentFile {
      * The same checks as {@link #read} without holding the document: it goes through memory a
      * block at a time and nothing of it is kept.
      */
-    static boolean isIntact(Path file, Session session, String expectedHash) throws IOException {
+    static boolean isIntact(Path file, String name, UnaryOperator<byte[]> fileKey,
+            String expectedHash) throws IOException {
         MessageDigest digest = sha256();
         byte[] buffer = new byte[64 * 1024];
-        try (InputStream plain = open(file, session)) {
+        try (InputStream plain = open(file, name, fileKey)) {
             for (int read = plain.read(buffer); read >= 0; read = plain.read(buffer)) {
                 digest.update(buffer, 0, read);
             }
@@ -138,10 +141,9 @@ final class DocumentFile {
         private static final long serialVersionUID = 1L;
     }
 
-    /** The plaintext of a file whose header is that of its name. */
-    private static InputStream open(Path file, Session session)
+    /** The plaintext of a file whose header is that of the given name. */
+    private static InputStream open(Path file, String name, UnaryOperator<byte[]> fileKey)
             throws IOException, DocumentException {
-        String name = file.getFileName().toString();
         InputStream in = new BufferedInputStream(Files.newInputStream(file));
         boolean opened = false;
         try {
@@ -162,7 +164,7 @@ final class DocumentFile {
                     || !name.equals(HexFormat.of().formatHex(identifier) + EXTENSION)) {
                 throw DocumentException.damaged();
             }
-            byte[] key = session.documentFileKey(salt);
+            byte[] key = fileKey.apply(salt);
             try {
                 InputStream plain =
                         BlockStreams.decrypting(in, key, header, DamagedContent::new);
@@ -176,6 +178,13 @@ final class DocumentFile {
                 in.close();
             }
         }
+    }
+
+    /** The size of the file of a document of that many bytes. */
+    static long sizeOf(long plain) {
+        // Header, the content and, per block, its flag, length and tag.
+        long blocks = Math.max(1, (plain + BlockStreams.BLOCK_SIZE - 1) / BlockStreams.BLOCK_SIZE);
+        return HEADER_LENGTH + plain + blocks * (1 + 4 + 16);
     }
 
     private static byte[] header(byte[] salt, byte[] identifier) {

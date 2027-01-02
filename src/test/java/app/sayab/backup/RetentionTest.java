@@ -34,7 +34,7 @@ class RetentionTest extends BackupTestBase {
     }
 
     private static Retention.Dated at(String instant) {
-        return new Retention.Dated(file(instant), Instant.parse(instant));
+        return new Retention.Dated(file(instant), Instant.parse(instant), false);
     }
 
     @Test

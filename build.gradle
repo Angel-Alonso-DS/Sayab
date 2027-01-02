@@ -22,6 +22,8 @@ dependencies {
     }
     implementation 'io.github.mkpaz:atlantafx-base:3.0.0'
     implementation 'io.github.willena:sqlite-jdbc:3.53.4.0'
+    // D-050: to show PDF documents, from memory only. Brings fontbox and commons-logging.
+    implementation 'org.apache.pdfbox:pdfbox:3.0.8'
     // Only for the screenshot tool, to write PNG files.
     testImplementation "org.openjfx:javafx-swing:${javafxVersion}:${javafxPlatform}"
 
@@ -57,7 +59,7 @@ tasks.named('processResources', ProcessResources) {
 }
 
 // JavaFX without a screen, for what drives the window: nothing shows up and CI needs no display.
-def headlessArgs = ['-Dglass.platform=Headless', '-Dprism.order=sw']
+def headlessArgs = ['-Dglass.platform=Headless', '-Dprism.order=sw', '-Djava.awt.headless=true']
 
 tasks.register('run', JavaExec) {
     group = 'application'
@@ -78,6 +80,17 @@ tasks.register('screenshots', JavaExec) {
     args 'docs/hitos/capturas-p6b'
     jvmArgs nativeCacheArgs + headlessArgs
     environment 'XDG_CACHE_HOME', "${layout.buildDirectory.get().asFile}/cache"
+    doFirst { sqliteTmp.get().asFile.mkdirs() }
+}
+
+// Measurements with made-up data, by hand (see docs/hitos/P7-PRUEBAS-INFORME.md):
+// ./gradlew perf -PperfMain=app.sayab.perf.VolumeData --args="data /an/empty/folder 5"
+tasks.register('perf', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = providers.gradleProperty('perfMain')
+    jvmArgs nativeCacheArgs + headlessArgs
+    systemProperty 'pdfbox.fontcache', layout.buildDirectory.get().asFile.absolutePath
     doFirst { sqliteTmp.get().asFile.mkdirs() }
 }
 
@@ -104,6 +117,8 @@ tasks.named('test', Test) {
     jvmArgs nativeCacheArgs + headlessArgs
     doFirst {
         sqliteTmp.get().asFile.mkdirs()
+        // The test data is made with PDFBox as it comes: its font list stays under build/.
+        systemProperty 'pdfbox.fontcache', layout.buildDirectory.get().asFile.absolutePath
         // For the test that runs a backup in a Java process with a small heap.
         systemProperty 'sayab.test.classpath', classpath.asPath
     }

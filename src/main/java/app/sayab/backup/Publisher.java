@@ -21,6 +21,18 @@ final class Publisher {
         void link(Path link, Path existing) throws IOException;
     }
 
+    /** Copies into a new file and leaves it on the disk; replaced in tests to fail. */
+    @FunctionalInterface
+    interface Copier {
+        void copy(Path source, Path part) throws IOException;
+    }
+
+    /** Looks at the complete copy before it gets its name; throws if it must not. */
+    @FunctionalInterface
+    interface Check {
+        void accept(Path part) throws IOException;
+    }
+
     static final String PART = ".part";
 
     private Publisher() {
@@ -33,12 +45,24 @@ final class Publisher {
 
     static Path publish(Path source, Path folder, String name, Linker linker)
             throws IOException {
+        return publish(source, folder, name, linker, Publisher::copy, part -> { });
+    }
+
+    static Path publish(Path source, Path folder, String name, Copier copier, Check check)
+            throws IOException {
+        return publish(source, folder, name, (link, existing) ->
+                Files.createLink(link, existing), copier, check);
+    }
+
+    private static Path publish(Path source, Path folder, String name, Linker linker,
+            Copier copier, Check check) throws IOException {
         Path target = folder.resolve(name);
         Path part = folder.resolve(name + PART);
         // A leftover of a former attempt under the same name.
         Files.deleteIfExists(part);
         try {
-            copy(source, part);
+            copier.copy(source, part);
+            check.accept(part);
             try {
                 linker.link(target, part);
             } catch (FileAlreadyExistsException e) {
@@ -54,7 +78,7 @@ final class Publisher {
         return target;
     }
 
-    private static void copy(Path source, Path part) throws IOException {
+    static void copy(Path source, Path part) throws IOException {
         try (FileChannel in = FileChannel.open(source, StandardOpenOption.READ);
                 FileChannel out = FileChannel.open(part, StandardOpenOption.CREATE_NEW,
                         StandardOpenOption.WRITE)) {

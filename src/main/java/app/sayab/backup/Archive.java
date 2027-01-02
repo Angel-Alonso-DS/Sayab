@@ -1,6 +1,8 @@
 package app.sayab.backup;
 
+import app.sayab.clinic.DocumentLog;
 import app.sayab.db.Database;
+import app.sayab.documents.Documents;
 import app.sayab.security.OpenedKeys;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -20,13 +22,13 @@ import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.stream.Stream;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -34,8 +36,9 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * The content of a backup: a ZIP with the encrypted database, the key file, the documents and a
- * manifest with their SHA-256. Everything is read and written as a stream; the plaintext ZIP is
+ * The content of a backup: a ZIP with the encrypted database, the key file, the list of the
+ * documents that the database expects and a manifest with their SHA-256. Version 2 held the
+ * documents themselves in place of the list. Everything is read and written as a stream; the plaintext ZIP is
  * never written to disk.
  */
 final class Archive {
@@ -43,16 +46,18 @@ final class Archive {
     static final String KEYS = "sayab.keys";
     private static final String KEYS_COPY = "sayab.keys.2";
     static final String MANIFEST = "manifest.txt";
-    private static final String MANIFEST_HEADER = "sayab-backup 2";
+    static final String LIST = "documentos.txt";
+    private static final String MANIFEST_HEADER = "sayab-backup ";
     private static final int MAX_MANIFEST = 16 * 1024 * 1024;
 
     private Archive() {
     }
 
-    /** Writes a new file that must not exist. */
+    /** Writes a new version 3 file, which must not exist. */
     static void write(Path target, BackupFormat.Header header, OpenedKeys keys,
-            Path databaseCopy, Path dataDirectory) throws IOException {
-        StringBuilder manifest = new StringBuilder(MANIFEST_HEADER).append('\n');
+            Path databaseCopy, List<DocumentLog.Expected> documents) throws IOException {
+        StringBuilder manifest =
+                new StringBuilder(MANIFEST_HEADER).append(header.version()).append('\n');
         byte[] key = keys.backupFileKey(header.salt());
         try (OutputStream file = new BufferedOutputStream(
                         Files.newOutputStream(target, StandardOpenOption.CREATE_NEW));
@@ -66,10 +71,9 @@ final class Archive {
             try (InputStream in = new java.io.ByteArrayInputStream(header.keyFile())) {
                 add(zip, manifest, KEYS, in);
             }
-            for (Map.Entry<String, Path> document : documents(dataDirectory).entrySet()) {
-                try (InputStream in = Files.newInputStream(document.getValue())) {
-                    add(zip, manifest, document.getKey(), in);
-                }
+            try (InputStream in = new java.io.ByteArrayInputStream(
+                    list(documents).getBytes(StandardCharsets.UTF_8))) {
+                add(zip, manifest, LIST, in);
             }
             zip.putNextEntry(new ZipEntry(MANIFEST));
             zip.write(manifest.toString().getBytes(StandardCharsets.UTF_8));
@@ -77,6 +81,19 @@ final class Archive {
         } finally {
             Arrays.fill(key, (byte) 0);
         }
+    }
+
+    /** One line per document: its id, the expected size of its file and the name of it. */
+    static String list(List<DocumentLog.Expected> documents) {
+        StringBuilder list = new StringBuilder();
+        for (DocumentLog.Expected document : documents) {
+            if (Documents.isFileName(document.fileName())) {
+                list.append(document.id()).append(' ')
+                        .append(Documents.storedSize(document.size())).append(' ')
+                        .append(document.fileName()).append('\n');
+            }
+        }
+        return list.toString();
     }
 
     private static void add(ZipOutputStream zip, StringBuilder manifest, String name,
@@ -93,14 +110,18 @@ final class Archive {
      * that its database opens. The files are written into {@code into}: all of them to restore,
      * or only the database to verify.
      *
-     * @return how many documents of that database have no file in the backup
+     * @return how many documents of that database have no file in a version 2 backup; a
+     *     version 3 one never holds them, and its list must be that of its database
      */
     static int extract(Path backup, OpenedKeys keys, Path into, boolean everything)
             throws IOException {
         Map<String, String> found = new HashMap<>();
         String manifest = null;
+        String list = null;
+        int version;
         try (InputStream file = new BufferedInputStream(Files.newInputStream(backup))) {
             BackupFormat.Header header = BackupFormat.Header.read(file);
+            version = header.version();
             if (header.schemaVersion() > Database.SCHEMA_VERSION) {
                 throw new BackupException("El respaldo es de una versión más nueva de Sayab.");
             }
@@ -114,16 +135,22 @@ final class Archive {
                         manifest = text(zip);
                         continue;
                     }
-                    Path target = target(into, name);
-                    boolean write = everything || name.equals(Database.FILE_NAME);
-                    if (write) {
-                        Files.createDirectories(target.getParent());
-                    }
                     Digest digest;
-                    try (OutputStream out = write
-                            ? Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)
-                            : OutputStream.nullOutputStream()) {
-                        digest = copy(zip, out);
+                    if (name.equals(LIST) && version == BackupFormat.VERSION && list == null) {
+                        list = text(zip);
+                        byte[] bytes = list.getBytes(StandardCharsets.UTF_8);
+                        digest = new Digest(hash(bytes), bytes.length);
+                    } else {
+                        Path target = target(into, name, version);
+                        boolean write = everything || name.equals(Database.FILE_NAME);
+                        if (write) {
+                            Files.createDirectories(target.getParent());
+                        }
+                        try (OutputStream out = write
+                                ? Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)
+                                : OutputStream.nullOutputStream()) {
+                            digest = copy(zip, out);
+                        }
                     }
                     if (found.put(name, digest.hash() + ' ' + digest.size()) != null) {
                         throw BackupException.damaged();
@@ -140,8 +167,9 @@ final class Archive {
         } catch (ZipException e) {
             throw BackupException.damaged();
         }
-        check(manifest, found);
-        int missing = checkDatabase(into.resolve(Database.FILE_NAME), keys, found.keySet());
+        check(manifest, version, found);
+        int missing = checkDatabase(into.resolve(Database.FILE_NAME), keys, found.keySet(),
+                version == BackupFormat.VERSION ? list : null);
         if (everything) {
             Files.createDirectories(into.resolve(DataFolders.DOCUMENTS));
             Files.copy(into.resolve(KEYS), into.resolve(KEYS_COPY));
@@ -149,10 +177,11 @@ final class Archive {
         return missing;
     }
 
-    /** Only the three kinds of files, and never outside the folder. */
-    private static Path target(Path into, String name) throws BackupException {
+    /** Only the expected kinds of files, and never outside the folder. */
+    private static Path target(Path into, String name, int version) throws BackupException {
         Path target = into.resolve(name).normalize();
-        boolean document = name.startsWith(DataFolders.DOCUMENTS + "/")
+        boolean document = version == BackupFormat.WITH_DOCUMENTS
+                && name.startsWith(DataFolders.DOCUMENTS + "/")
                 && target.startsWith(into.resolve(DataFolders.DOCUMENTS));
         if (!document && !name.equals(Database.FILE_NAME) && !name.equals(KEYS)) {
             throw BackupException.damaged();
@@ -160,14 +189,16 @@ final class Archive {
         return target;
     }
 
-    private static void check(String manifest, Map<String, String> found)
+    private static void check(String manifest, int version, Map<String, String> found)
             throws BackupException {
-        if (manifest == null || !manifest.startsWith(MANIFEST_HEADER + "\n")
-                || !found.containsKey(Database.FILE_NAME) || !found.containsKey(KEYS)) {
+        String first = MANIFEST_HEADER + version + "\n";
+        if (manifest == null || !manifest.startsWith(first)
+                || !found.containsKey(Database.FILE_NAME) || !found.containsKey(KEYS)
+                || found.containsKey(LIST) != (version == BackupFormat.VERSION)) {
             throw BackupException.damaged();
         }
         Map<String, String> listed = new HashMap<>();
-        for (String line : manifest.substring(MANIFEST_HEADER.length() + 1).split("\n")) {
+        for (String line : manifest.substring(first.length()).split("\n")) {
             String[] parts = line.split(" ", 4);
             if (parts.length != 4 || !parts[0].equals("file")) {
                 throw BackupException.damaged();
@@ -180,11 +211,11 @@ final class Archive {
     }
 
     /**
-     * The database opens and is whole. Returns how many of the documents it lists are not among
-     * the files.
+     * The database opens and is whole. Without a {@code list}, returns how many of its
+     * documents are not among the files; with one, it must be that of the database.
      */
-    private static int checkDatabase(Path file, OpenedKeys keys, Set<String> found)
-            throws IOException {
+    private static int checkDatabase(Path file, OpenedKeys keys, Set<String> found,
+            String list) throws IOException {
         byte[] key = keys.databaseKey();
         try (Database database = Database.open(file, key);
                 Statement statement = database.connection().createStatement()) {
@@ -194,45 +225,30 @@ final class Archive {
                 }
             }
             // Withdrawn documents too: their files are kept.
-            try (ResultSet result =
-                    statement.executeQuery("SELECT ruta_archivo FROM documentos")) {
+            try (ResultSet result = statement.executeQuery("SELECT id, ruta_archivo,"
+                    + " coalesce(tamano_bytes, 0) FROM documentos ORDER BY id")) {
                 int missing = 0;
+                List<DocumentLog.Expected> documents = new ArrayList<>();
                 while (result.next()) {
-                    if (!found.contains(DataFolders.DOCUMENTS + '/' + result.getString(1))) {
+                    documents.add(new DocumentLog.Expected(result.getLong(1),
+                            result.getString(2), result.getLong(3), ""));
+                    if (!found.contains(DataFolders.DOCUMENTS + '/' + result.getString(2))) {
                         missing++;
                     }
                 }
-                return missing;
+                if (list == null) {
+                    return missing;
+                }
+                if (!list.equals(list(documents))) {
+                    throw BackupException.damaged();
+                }
+                return 0;
             }
         } catch (SQLException e) {
             throw new BackupException("La base del respaldo no se puede abrir.");
         } finally {
             Arrays.fill(key, (byte) 0);
         }
-    }
-
-    private static Map<String, Path> documents(Path dataDirectory) throws IOException {
-        Map<String, Path> documents = new TreeMap<>();
-        Path root = dataDirectory.resolve(DataFolders.DOCUMENTS);
-        if (!Files.isDirectory(root)) {
-            return documents;
-        }
-        try (Stream<Path> paths = Files.walk(root)) {
-            for (Path path : (Iterable<Path>) paths::iterator) {
-                if (Files.isSymbolicLink(path)) {
-                    throw new BackupException("La carpeta de documentos tiene un enlace.");
-                }
-                // A .part file is a document still being written, or what a cut left of one.
-                if (Files.isRegularFile(path) && !path.toString().endsWith(".part")) {
-                    String name = dataDirectory.relativize(path).toString().replace('\\', '/');
-                    if (name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0) {
-                        throw new BackupException("Hay un documento con un nombre no válido.");
-                    }
-                    documents.put(name, path);
-                }
-            }
-        }
-        return documents;
     }
 
     private static String text(InputStream in) throws IOException {

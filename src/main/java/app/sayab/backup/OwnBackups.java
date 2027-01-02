@@ -39,11 +39,15 @@ final class OwnBackups {
                     continue;
                 }
                 long size = Files.size(file);
-                rows.stream()
+                List<BackupLog.Recorded> matching = rows.stream()
                         .filter(row -> row.fileName().equals(name) && row.size() == size)
+                        .toList();
+                // If in doubt, it is taken to hold documents.
+                matching.stream()
                         .map(BackupLog.Recorded::date)
                         .max(Comparator.naturalOrder())
-                        .ifPresent(date -> own.add(new Retention.Dated(file, date)));
+                        .ifPresent(date -> own.add(new Retention.Dated(file, date, matching
+                                .stream().anyMatch(BackupLog.Recorded::withDocuments))));
             }
         }
         return own;
@@ -64,7 +68,8 @@ final class OwnBackups {
                 try (InputStream in = Files.newInputStream(file)) {
                     BackupFormat.Header header = BackupFormat.Header.read(in);
                     if (keys.sameInstallation(header.keyFile())) {
-                        own.add(new Retention.Dated(file, header.created()));
+                        own.add(new Retention.Dated(file, header.created(),
+                                header.version() == BackupFormat.WITH_DOCUMENTS));
                     }
                 } catch (IOException e) {
                     // Not readable or not a backup: not ours to remove.

@@ -19,7 +19,8 @@ final class Retention {
     static final int DAYS = 7;
     static final int MONTHS = 12;
 
-    record Dated(Path file, Instant created) {
+    /** {@code withDocuments} for a version 2 one, which may hold the only copy of some. */
+    record Dated(Path file, Instant created, boolean withDocuments) {
     }
 
     private Retention() {

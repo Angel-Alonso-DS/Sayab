@@ -13,10 +13,10 @@ import java.time.Instant;
 import java.util.Arrays;
 
 /**
- * The {@code .sayabbak} version 2 file. All integers are big-endian.
+ * The {@code .sayabbak} file, versions 2 and 3, which differ only in what their ZIP holds. All integers are big-endian.
  *
  * <pre>
- * header: "SAYABBAK" (8) · version u16 = 2 · created i64 (epoch ms) · schema version u16
+ * header: "SAYABBAK" (8) · version u16 = 2 or 3 · created i64 (epoch ms) · schema version u16
  *         block size u32 = 1048576 · salt (32) · key file length u32 · copy of sayab.keys
  * </pre>
  *
@@ -28,22 +28,26 @@ final class BackupFormat {
     static final int SALT_LENGTH = 32;
 
     private static final byte[] MAGIC = "SAYABBAK".getBytes(StandardCharsets.US_ASCII);
-    private static final short VERSION = 2;
+    /** With the documents inside. It is still read. */
+    static final int WITH_DOCUMENTS = 2;
+    /** Without them: they are copied once, beside the backups (D-054). It is what is written. */
+    static final int VERSION = 3;
     private static final int FIXED_LENGTH = 8 + 2 + 8 + 2 + 4 + SALT_LENGTH + 4;
     private static final int MAX_KEY_FILE = 64 * 1024;
 
     /** The clear part of a file. Nothing in it is authenticated until a block is read. */
-    record Header(Instant created, int schemaVersion, byte[] salt, byte[] keyFile) {
+    record Header(int version, Instant created, int schemaVersion, byte[] salt,
+            byte[] keyFile) {
 
         static Header of(Instant created, int schemaVersion, byte[] keyFile) {
             byte[] salt = new byte[SALT_LENGTH];
             new SecureRandom().nextBytes(salt);
-            return new Header(created, schemaVersion, salt, keyFile);
+            return new Header(VERSION, created, schemaVersion, salt, keyFile);
         }
 
         byte[] encode() {
             return ByteBuffer.allocate(FIXED_LENGTH + keyFile.length)
-                    .put(MAGIC).putShort(VERSION).putLong(created.toEpochMilli())
+                    .put(MAGIC).putShort((short) version).putLong(created.toEpochMilli())
                     .putShort((short) schemaVersion).putInt(BlockStreams.BLOCK_SIZE).put(salt)
                     .putInt(keyFile.length).put(keyFile).array();
         }
@@ -53,7 +57,8 @@ final class BackupFormat {
             DataInputStream data = new DataInputStream(in);
             try {
                 byte[] magic = data.readNBytes(MAGIC.length);
-                if (!Arrays.equals(magic, MAGIC) || data.readShort() != VERSION) {
+                int version = Arrays.equals(magic, MAGIC) ? data.readShort() : 0;
+                if (version != WITH_DOCUMENTS && version != VERSION) {
                     throw new BackupException("El archivo no es un respaldo de Sayab.");
                 }
                 Instant created = Instant.ofEpochMilli(data.readLong());
@@ -67,7 +72,7 @@ final class BackupFormat {
                 }
                 byte[] keyFile = new byte[length];
                 data.readFully(keyFile);
-                return new Header(created, schemaVersion, salt, keyFile);
+                return new Header(version, created, schemaVersion, salt, keyFile);
             } catch (EOFException e) {
                 throw BackupException.damaged();
             }

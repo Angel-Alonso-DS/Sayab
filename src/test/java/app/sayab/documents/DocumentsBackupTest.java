@@ -67,12 +67,14 @@ class DocumentsBackupTest extends DocumentsTestBase {
     }
 
     private static List<String> names(Path folder) throws IOException {
-        return files(folder).stream().map(file -> file.getFileName().toString()).toList();
+        return files(folder).stream().map(file -> file.getFileName().toString())
+                .filter(name -> name.endsWith(".sayabbak")).toList();
     }
 
-    private List<String> deletions() throws Exception {
-        return sql("SELECT count(*) FROM registro_actividad"
-                + " WHERE accion = 'eliminar_respaldo'");
+    /** The weekly check, which is what reads the documents. */
+    private void check() {
+        IntegrityCheck.start(folders, session.clinic().documentLog().expected(),
+                session.keys(), clock).await();
     }
 
     private List<String> lastRows() throws Exception {
@@ -85,7 +87,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
     }
 
     @Test
-    void d036WhileAFileIsMissingBackupsAreIncompleteAndNothingIsRemoved() throws Exception {
+    void d036WhileAFileIsMissingBackupsAreIncomplete() throws Exception {
         long first = documents.attach(chosen(ORIGINAL, pdf(100)), patient);
         long second = documents.attach(chosen(ORIGINAL, pdf(100)), patient);
         documents.withdraw(second, "Adjuntado por error");
@@ -93,8 +95,8 @@ class DocumentsBackupTest extends DocumentsTestBase {
             backUp();
             nextDay();
         }
-        assertEquals(7, files(chosenFolder).size());
-        assertEquals(2, files(folders.localBackups()).size());
+        assertEquals(7, names(chosenFolder).size());
+        assertEquals(2, names(folders.localBackups()).size());
         assertEquals(0, backups.missingOrDamagedDocuments());
 
         // One of them withdrawn: its file counts too.
@@ -105,38 +107,19 @@ class DocumentsBackupTest extends DocumentsTestBase {
         Files.delete(one);
         Files.delete(other);
         assertEquals(2, backups.missingOrDamagedDocuments());
-        List<String> folder = names(chosenFolder);
-        List<String> local = names(folders.localBackups());
-        List<String> deletions = deletions();
 
-        // Days without any backup, so that the incomplete ones are what ends the delay.
+        // Days without any backup, so that the incomplete one is what ends the delay.
         clock.advance(Duration.ofDays(5));
         assertTrue(backups.overdue());
         assertTrue(backups.dueOnLock());
-        Path incomplete = backUp();
+        backUp();
         assertFalse(backups.overdue());
         assertFalse(backups.dueOnLock());
         assertEquals(List.of("carpeta|incompleta|completado|", "local|incompleta|completado|"),
                 lastRows());
-        nextDay();
-        backUp();
-
-        assertEquals(folder.size() + 2, files(chosenFolder).size());
-        assertTrue(names(chosenFolder).containsAll(folder));
-        assertEquals(local.size() + 2, files(folders.localBackups()).size());
-        assertTrue(names(folders.localBackups()).containsAll(local));
-        assertEquals(deletions, deletions());
-
-        // It can be restored, and tells the same there.
-        var target = foldersAt(temporary.resolve("otra"));
-        try (Restore.Prepared prepared = new Restore(target, clock)
-                .withPassword(incomplete, PASSWORD.toCharArray())) {
-            prepared.commit();
-        }
-        try (var restored = new Access(target.data(), clock)
-                .login(USER, PASSWORD.toCharArray())) {
-            assertEquals(2, new Backups(restored, target, clock).missingOrDamagedDocuments());
-        }
+        // They hold no documents: pruned as usual.
+        assertEquals(7, names(chosenFolder).size());
+        assertEquals(2, names(folders.localBackups()).size());
 
         Files.write(one, oneBytes);
         Files.write(other, otherBytes);
@@ -146,35 +129,25 @@ class DocumentsBackupTest extends DocumentsTestBase {
         assertEquals(0, backups.missingOrDamagedDocuments());
         assertEquals(List.of("carpeta|correcta|completado|", "local|correcta|completado|"),
                 lastRows());
-        assertEquals(7, files(chosenFolder).size());
-        assertEquals(2, files(folders.localBackups()).size());
     }
 
     @Test
-    void d037ADamagedDocumentCountsAsMissing() throws Exception {
+    void d037ADamagedDocumentCountsAsMissingOnceChecked() throws Exception {
         long id = documents.attach(chosen(ORIGINAL, pdf(2_500_000)), patient);
-        for (int i = 0; i < 9; i++) {
-            backUp();
-            nextDay();
-        }
+        backUp();
         Path file = stored(id);
         byte[] good = Files.readAllBytes(file);
         byte[] altered = good.clone();
         altered[altered.length / 2] ^= 1;
         Files.write(file, altered);
+        check();
         assertEquals(1, backups.missingOrDamagedDocuments());
-        List<String> folder = names(chosenFolder);
-        List<String> local = names(folders.localBackups());
-        List<String> deletions = deletions();
+        nextDay();
 
         backUp();
 
         assertEquals(List.of("carpeta|incompleta|completado|", "local|incompleta|completado|"),
                 lastRows());
-        assertTrue(names(chosenFolder).containsAll(folder));
-        assertEquals(folder.size() + 1, files(chosenFolder).size());
-        assertTrue(names(folders.localBackups()).containsAll(local));
-        assertEquals(deletions, deletions());
 
         Files.write(file, good);
         nextDay();
@@ -183,8 +156,6 @@ class DocumentsBackupTest extends DocumentsTestBase {
         assertEquals(0, backups.missingOrDamagedDocuments());
         assertEquals(List.of("carpeta|correcta|completado|", "local|correcta|completado|"),
                 lastRows());
-        assertEquals(7, files(chosenFolder).size());
-        assertEquals(2, files(folders.localBackups()).size());
     }
 
     @Test
@@ -194,6 +165,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
         // Only possible by removing the trigger first.
         sql("DROP TRIGGER trg_documentos_update");
         sql("UPDATE documentos SET hash_integridad = '" + "0".repeat(64) + "'");
+        check();
 
         assertEquals(1, backups.missingOrDamagedDocuments());
     }
@@ -205,6 +177,7 @@ class DocumentsBackupTest extends DocumentsTestBase {
             documents.attach(chosen(ORIGINAL, pdf(Documents.MAX_SIZE)), patient);
         }
         long start = System.nanoTime();
+        check();
         assertEquals(0, backups.missingOrDamagedDocuments());
         long checked = System.nanoTime();
         backUp();

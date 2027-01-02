@@ -11,6 +11,7 @@ import app.sayab.ui.common.Labels;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -48,6 +49,8 @@ public final class HomeModel {
 
     static final String OVERDUE = "Lleva más de 3 días sin un respaldo en la carpeta elegida."
             + " Sayab lo intentará de nuevo al cerrar.";
+    static final String INCOMPLETE =
+            "El último respaldo en la carpeta elegida quedó incompleto.";
     static final String NO_NEXT = "Sin más citas hoy";
     private static final int RECENT = 5;
 
@@ -88,11 +91,17 @@ public final class HomeModel {
                 notices.add(OVERDUE);
             }
         }, this::fail);
-        context.worker().run(() -> context.backups().missingOrDamagedDocuments(), missing -> {
-            if (missing > 0) {
-                notices.add("Documentos faltantes o dañados: " + missing + ".");
-            }
-        }, this::fail);
+        context.worker().run(this::documents, notice -> notice.ifPresent(notices::add),
+                this::fail);
+    }
+
+    // No document is opened: existence, size and what the latest checks noted (D-053).
+    private Optional<String> documents() {
+        int missing = context.backups().missingOrDamagedDocuments();
+        if (missing > 0) {
+            return Optional.of("Documentos faltantes o dañados: " + missing + ".");
+        }
+        return context.backups().lastIncomplete() ? Optional.of(INCOMPLETE) : Optional.empty();
     }
 
     private Loaded read() {

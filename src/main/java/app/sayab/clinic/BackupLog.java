@@ -30,11 +30,14 @@ public final class BackupLog {
     }
 
     /** A backup that was verified in the chosen folder, as its row tells it. */
-    public record Recorded(String fileName, long size, Instant date) {
+    public record Recorded(String fileName, long size, Instant date,
+            boolean withDocuments) {
     }
 
     // An incomplete backup was verified too: it holds all that there was to copy.
     private static final String VERIFIED = "('correcta', 'incompleta')";
+    // Since version 3 a backup holds no documents; those before keep the default of the column.
+    private static final String WITHOUT_DOCUMENTS = "solo_bd";
 
     private final Store store;
 
@@ -64,13 +67,13 @@ public final class BackupLog {
      * folder may since have moved, or the data may come from another computer.
      */
     public List<Recorded> inFolder() {
-        return store.read(() -> store.list("SELECT ruta_archivo, tamano_bytes, fecha"
-                + " FROM backups WHERE destino = ? AND verificacion IN " + VERIFIED,
+        return store.read(() -> store.list("SELECT ruta_archivo, tamano_bytes, fecha,"
+                + " alcance FROM backups WHERE destino = ? AND verificacion IN " + VERIFIED,
                 r -> {
                     String path = r.getString(1);
                     int separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
                     return new Recorded(path.substring(separator + 1), r.getLong(2),
-                            Store.stamp(r.getString(3)));
+                            Store.stamp(r.getString(3)), !WITHOUT_DOCUMENTS.equals(r.getString(4)));
                 }, Destination.FOLDER.code));
     }
 
@@ -81,11 +84,19 @@ public final class BackupLog {
     public void succeeded(Kind kind, Destination destination, String path, long size,
             String hash, boolean complete) {
         store.transaction(() -> store.update("INSERT INTO backups (tipo, destino, ruta_archivo,"
-                + " verificacion, estado, tamano_bytes, hash_integridad, version_esquema, fecha)"
-                + " VALUES (?, ?, ?, ?, 'completado', ?, ?, ?, ?)",
+                + " verificacion, estado, tamano_bytes, hash_integridad, version_esquema, fecha,"
+                + " alcance) VALUES (?, ?, ?, ?, 'completado', ?, ?, ?, ?, ?)",
                 kind.code, destination.code, path, complete ? "correcta" : "incompleta", size,
                 hash, Database.SCHEMA_VERSION,
-                store.now()));
+                store.now(), WITHOUT_DOCUMENTS));
+    }
+
+    /** Whether the latest backup that reached the chosen folder was left incomplete. */
+    public boolean lastIncomplete() {
+        return store.read(() -> store.optional("SELECT verificacion FROM backups"
+                + " WHERE destino = ? AND verificacion IN " + VERIFIED + " ORDER BY id DESC"
+                + " LIMIT 1", r -> r.getString(1), Destination.FOLDER.code)
+                .map("incompleta"::equals).orElse(false));
     }
 
     /** A backup that did not reach its destination. */

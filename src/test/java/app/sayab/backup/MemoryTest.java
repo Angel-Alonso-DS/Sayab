@@ -3,33 +3,40 @@ package app.sayab.backup;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import app.sayab.db.Database;
 import app.sayab.documents.Documents;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** P4-09: a backup far larger than the heap is created, verified and restored. */
+/** P4-09: a backup and documents far larger than the heap go through it in pieces. */
 class MemoryTest extends BackupTestBase {
 
-    private static final int MEGABYTES = 200;
+    private static final int MEGABYTES = 100;
+    private static final int DOCUMENTS = 4;
 
     @Test
     void p409TheBackupIsNeverHeldWholeInMemory() throws Exception {
         // A document of the largest size, more than the heap: the check of D-037 streams it.
         byte[] document = new byte[Documents.MAX_SIZE];
         System.arraycopy("%PDF-".getBytes(StandardCharsets.US_ASCII), 0, document, 0, 5);
-        // Attached first: opening the documents sets aside any file without a row.
-        Documents.open(session, folders)
-                .attach(Files.write(temporary.resolve("grande.pdf"), document), 1);
-        try (OutputStream out =
-                Files.newOutputStream(folders.data().resolve("documents/grande.bin"))) {
-            byte[] block = random(1 << 20);
-            for (int i = 0; i < MEGABYTES; i++) {
-                out.write(block);
+        Documents documents = Documents.open(session, folders);
+        Path chosenFile = Files.write(temporary.resolve("grande.pdf"), document);
+        for (int i = 0; i < DOCUMENTS; i++) {
+            documents.attach(chosenFile, 1);
+        }
+        // And a database, which is what a backup holds, larger than the heap too.
+        try (var keys = session.keys();
+                var database = Database.open(folders.data().resolve(Database.FILE_NAME),
+                        keys.databaseKey());
+                var statement = database.connection().createStatement()) {
+            statement.execute("CREATE TABLE relleno (x BLOB)");
+            for (int i = 0; i < MEGABYTES / 10; i++) {
+                statement.execute("INSERT INTO relleno VALUES (randomblob(10485760))");
             }
         }
         session.close();
@@ -49,7 +56,9 @@ class MemoryTest extends BackupTestBase {
         assertEquals(0, process.exitValue(), lines.toString());
         assertTrue(lines.contains("whole file does not fit"), lines.toString());
         assertTrue(lines.contains("damaged 0"), lines.toString());
-        assertEquals(MEGABYTES * (1L << 20),
-                Files.size(foldersAt(target).data().resolve("documents/grande.bin")));
+        try (Stream<Path> restored =
+                Files.list(foldersAt(target).data().resolve("documents"))) {
+            assertEquals(DOCUMENTS, restored.count());
+        }
     }
 }
